@@ -8,6 +8,11 @@ class ALevelSequenceActor;
 class ULevelSequence;
 class ULevelSequencePlayer;
 class SMemorySubtitle;
+class SWidget;
+class UMediaPlayer;
+class UMediaSource;
+class UMediaSoundComponent;
+class UMediaTexture;
 
 /** One subtitle line in a memory scene. */
 USTRUCT(BlueprintType)
@@ -34,8 +39,8 @@ struct FMemorySceneLine
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMemorySceneEvent);
 
 /**
- * A short playable memory: a Level Sequence plus the subtitle lines spoken in
- * it. Used by AMemoryEchoTrigger when a memory should be lived through as a
+ * A short playable memory: a full-screen video or a Level Sequence, plus the
+ * subtitle lines spoken in it. Used by AMemoryEchoTrigger when a memory should be lived through as a
  * small scene rather than read from the memory screen.
  *
  * The scene itself (set dressing, cast, camera, choreography) is authored in
@@ -57,7 +62,15 @@ public:
 
     AMemoryEchoScene();
 
-    /** The memory to play. Its camera cut track decides what the player sees. */
+    /**
+     * A pre-rendered memory, played full screen with its own sound. Takes
+     * priority over Sequence. Use a .webm (VP9/Opus) under Content/Movies so it
+     * plays on every platform; the player cannot move or look while it plays.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Scene")
+    TObjectPtr<UMediaSource> Video;
+
+    /** The memory to play when there is no Video. Its camera cut track decides what the player sees. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Scene")
     TObjectPtr<ULevelSequence> Sequence;
 
@@ -116,6 +129,13 @@ private:
     UFUNCTION()
     void HandleSequenceFinished();
 
+    bool PlayVideo();
+    void StopVideo();
+    void SetPlayerInputIgnored(bool bIgnored);
+
+    UFUNCTION()
+    void HandleVideoOpenFailed(FString FailedUrl);
+
     void EnsureSubtitleWidget();
     void RemoveSubtitleWidget();
 
@@ -127,6 +147,18 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<ULevelSequencePlayer> SequencePlayer;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMediaPlayer> MediaPlayer;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMediaTexture> MediaTexture;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMediaSoundComponent> MediaSound;
+
+    TSharedPtr<SWidget> VideoWidget;
+    TSharedPtr<struct FSlateBrush> VideoBrush;
 
     TSharedPtr<SMemorySubtitle> SubtitleWidget;
 

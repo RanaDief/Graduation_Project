@@ -12,6 +12,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "MemoryEchoDataAsset.h"
 #include "MemoryEchoScene.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "MemoryEchoSubsystem.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -212,6 +216,8 @@ void AMemoryEchoTrigger::Interact()
     {
         return;
     }
+
+    StartReaction();
 
     // No lead-in when there is nothing to lead into, or when it is switched off.
     if (!bEnableEchoVisuals || PresentationDelaySeconds <= 0.0f || bHasPlayed || !Memory)
@@ -441,6 +447,168 @@ void AMemoryEchoTrigger::DismissEcho()
 {
     TearDownPresentation();
     EndEchoVisuals();
+}
+
+void AMemoryEchoTrigger::StartReaction()
+{
+    if (bReactionStarted || (!FallingObject && !SymbolToLight))
+    {
+        return;
+    }
+    bReactionStarted = true;
+    ReactionElapsed = 0.0f;
+
+    if (UStaticMeshComponent* Source = FallingObject ? FallingObject->FindComponentByClass<UStaticMeshComponent>() : nullptr)
+    {
+        // The placed object is static, so a movable copy does the falling.
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        FallingCopy = GetWorld()->SpawnActor<AStaticMeshActor>(
+            AStaticMeshActor::StaticClass(), Source->GetComponentTransform(), Params);
+        if (FallingCopy)
+        {
+            UStaticMeshComponent* Mesh = FallingCopy->GetStaticMeshComponent();
+            Mesh->SetMobility(EComponentMobility::Movable);
+            Mesh->SetStaticMesh(Source->GetStaticMesh());
+            for (int32 i = 0; i < Source->GetNumMaterials(); ++i)
+            {
+                Mesh->SetMaterial(i, Source->GetMaterial(i));
+            }
+            Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            FallingCopy->SetActorScale3D(Source->GetComponentScale());
+            FallingObject->SetActorHiddenInGame(true);
+
+            FallStart = Source->GetComponentLocation();
+            FallStartRotation = Source->GetComponentRotation();
+            FallAway = (GetActorLocation() - FallStart).GetSafeNormal2D();
+
+            // Find the floor below it, ignoring the object itself and the player.
+            FHitResult Hit;
+            FCollisionQueryParams Query(SCENE_QUERY_STAT(MemoryEchoFall), false);
+            Query.AddIgnoredActor(FallingObject);
+            Query.AddIgnoredActor(FallingCopy);
+            Query.AddIgnoredActor(this);
+            if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+            {
+                Query.AddIgnoredActor(Pawn);
+            }
+            const FVector Probe = FallStart + FallAway * 40.0f;
+            FallFloorZ = GetWorld()->LineTraceSingleByChannel(Hit, Probe, Probe - FVector(0, 0, 1000), ECC_Visibility, Query)
+                ? Hit.ImpactPoint.Z : FallStart.Z - 250.0f;
+            bFalling = true;
+        }
+    }
+
+    if (SymbolToLight)
+    {
+        UStaticMeshComponent* Mesh = SymbolToLight->GetStaticMeshComponent();
+        SymbolMaterial = Mesh ? Mesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
+        if (SymbolMaterial)
+        {
+            SymbolMaterial->SetVectorParameterValue(TEXT("Color"), SymbolColor);
+            SymbolMaterial->SetScalarParameterValue(TEXT("Intensity"), 0.0f);
+        }
+
+        // A little blue light spilling onto the door around the symbol.
+        SymbolLight = NewObject<UPointLightComponent>(SymbolToLight);
+        SymbolLight->SetupAttachment(SymbolToLight->GetRootComponent());
+        SymbolLight->RegisterComponent();
+        SymbolLight->SetWorldLocation(Mesh->Bounds.Origin + SymbolToLight->GetActorUpVector() * 12.0f);
+        SymbolLight->SetLightColor(SymbolColor);
+        SymbolLight->SetIntensityUnits(ELightUnits::Candelas);
+        SymbolLight->SetIntensity(0.0f);
+        SymbolLight->SetAttenuationRadius(220.0f);
+        SymbolLight->SetCastShadows(false);
+    }
+
+    GetWorldTimerManager().SetTimer(ReactionTimer, this, &AMemoryEchoTrigger::StepReaction, 1.0f / 60.0f, true);
+}
+
+void AMemoryEchoTrigger::StepReaction()
+{
+    const float Dt = 1.0f / 60.0f;
+    ReactionElapsed += Dt;
+
+    if (bFalling && FallingCopy)
+    {
+        // Tips forward off its hook, then drops: a short arc away from the wall.
+        const float T = ReactionElapsed;
+        const float Drop = 0.5f * 980.0f * T * T;
+        const FVector Pos = FallStart + FallAway * (45.0f * T) - FVector(0, 0, Drop);
+        const FVector Axis = FVector::CrossProduct(FVector::UpVector, FallAway).GetSafeNormal();
+        const FQuat Tip(Axis, FMath::DegreesToRadians(FMath::Min(T * 160.0f, 75.0f)));
+        FallingCopy->SetActorLocationAndRotation(Pos, Tip * FallStartRotation.Quaternion());
+
+        if (Pos.Z <= FallFloorZ + 4.0f)
+        {
+            bFalling = false;
+            Shatter(FVector(Pos.X, Pos.Y, FallFloorZ + 4.0f));
+        }
+    }
+
+    const float Alpha = FMath::SmoothStep(0.0f, 1.0f, ReactionElapsed / SymbolFadeSeconds);
+    if (SymbolMaterial)
+    {
+        SymbolMaterial->SetScalarParameterValue(TEXT("Intensity"), SymbolIntensity * Alpha);
+    }
+    if (SymbolLight)
+    {
+        SymbolLight->SetIntensity(6.0f * Alpha);
+    }
+
+    if (!bFalling && ReactionElapsed >= SymbolFadeSeconds)
+    {
+        GetWorldTimerManager().ClearTimer(ReactionTimer);
+    }
+}
+
+void AMemoryEchoTrigger::Shatter(const FVector& Where)
+{
+    UStaticMeshComponent* Source = FallingCopy ? FallingCopy->GetStaticMeshComponent() : nullptr;
+    if (FallingCopy)
+    {
+        FallingCopy->Destroy();
+        FallingCopy = nullptr;
+    }
+
+    if (ShatterSound)
+    {
+        UGameplayStatics::PlaySoundAtLocation(this, ShatterSound, Where);
+    }
+
+    UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (!Cube || !Source)
+    {
+        return;
+    }
+
+    // Splinters of frame and photo that skitter out across the floor.
+    FRandomStream Rand(1987);
+    const int32 NumMaterials = FMath::Max(Source->GetNumMaterials(), 1);
+    for (int32 i = 0; i < ShatterPieces; ++i)
+    {
+        const FVector Offset(Rand.FRandRange(-18, 18), Rand.FRandRange(-18, 18), Rand.FRandRange(2, 8));
+        const FRotator Rot(Rand.FRandRange(-20, 20), Rand.FRandRange(0, 360), Rand.FRandRange(-20, 20));
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        AStaticMeshActor* Piece = GetWorld()->SpawnActor<AStaticMeshActor>(
+            AStaticMeshActor::StaticClass(), Where + Offset, Rot, Params);
+        if (!Piece)
+        {
+            continue;
+        }
+        UStaticMeshComponent* Mesh = Piece->GetStaticMeshComponent();
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetStaticMesh(Cube);
+        Mesh->SetMaterial(0, Source->GetMaterial(Rand.RandHelper(NumMaterials)));
+        Piece->SetActorScale3D(FVector(Rand.FRandRange(0.05f, 0.15f), Rand.FRandRange(0.04f, 0.11f), 0.012f));
+        Mesh->SetCollisionProfileName(TEXT("PhysicsActor"));
+        Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);   // never trips the player
+        Mesh->SetSimulatePhysics(true);
+        const FVector Kick = (Offset.GetSafeNormal2D() + FVector(0, 0, Rand.FRandRange(0.4f, 1.0f))) * Rand.FRandRange(120.0f, 260.0f);
+        Mesh->SetPhysicsLinearVelocity(Kick);
+        Mesh->SetPhysicsAngularVelocityInDegrees(FVector(Rand.FRandRange(-500, 500), Rand.FRandRange(-500, 500), Rand.FRandRange(-500, 500)));
+    }
 }
 
 void AMemoryEchoTrigger::StartScene()

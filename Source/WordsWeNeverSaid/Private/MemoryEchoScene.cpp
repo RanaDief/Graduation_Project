@@ -5,6 +5,15 @@
 #include "LevelSequence.h"
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
+#include "MediaPlayer.h"
+#include "MediaSoundComponent.h"
+#include "MediaSource.h"
+#include "MediaTexture.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Styling/CoreStyle.h"
 #include "WWNSLogLibrary.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -93,11 +102,16 @@ bool AMemoryEchoScene::PlayScene()
         return false;
     }
 
+    if (Video)
+    {
+        return PlayVideo();
+    }
+
     if (!Sequence)
     {
         UWWNSLogLibrary::LogEvent(
             EWWNSLogChannel::Memory, EWWNSLogLevel::Warning,
-            TEXT("No Sequence assigned; the memory scene cannot play."), this);
+            TEXT("No Video or Sequence assigned; the memory scene cannot play."), this);
         return false;
     }
 
@@ -149,7 +163,8 @@ void AMemoryEchoScene::StopScene()
     }
 
     bScenePlaying = false;
-    if (SequencePlayer)
+    StopVideo();
+    if (SequencePlayer && !Video)
     {
         // Stopping restores what the sequence changed: the view target goes
         // back to the player and the pawn is shown and given input again.
@@ -185,6 +200,20 @@ void AMemoryEchoScene::HandleSequenceFinished()
 void AMemoryEchoScene::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+
+    if (bScenePlaying && MediaPlayer)
+    {
+        const float Time = static_cast<float>(MediaPlayer->GetTime().GetTotalSeconds());
+        const float Length = static_cast<float>(MediaPlayer->GetDuration().GetTotalSeconds());
+        UpdateSubtitles(Lines, Time);
+
+        if (!bEndingSent && Length > 0.0f && Time >= Length - EndLeadSeconds)
+        {
+            bEndingSent = true;
+            OnSceneEnding.Broadcast();
+        }
+        return;
+    }
 
     if (bScenePlaying && SequencePlayer)
     {
@@ -285,8 +314,126 @@ void AMemoryEchoScene::RemoveSubtitleWidget()
     SubtitleWidget.Reset();
 }
 
+bool AMemoryEchoScene::PlayVideo()
+{
+    UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    if (!Viewport)
+    {
+        return false;
+    }
+
+    if (!MediaPlayer)
+    {
+        MediaPlayer = NewObject<UMediaPlayer>(this);
+        MediaPlayer->PlayOnOpen = true;
+        MediaPlayer->SetLooping(false);
+        MediaPlayer->OnEndReached.AddDynamic(this, &AMemoryEchoScene::HandleSequenceFinished);
+        MediaPlayer->OnMediaOpenFailed.AddDynamic(this, &AMemoryEchoScene::HandleVideoOpenFailed);
+
+        MediaTexture = NewObject<UMediaTexture>(this);
+        MediaTexture->ClearColor = FLinearColor::Black;
+        MediaTexture->SetMediaPlayer(MediaPlayer);
+        MediaTexture->UpdateResource();
+
+        MediaSound = NewObject<UMediaSoundComponent>(this);
+        MediaSound->bIsUISound = true;           // plain stereo, not placed in the world
+        MediaSound->SetMediaPlayer(MediaPlayer);
+        MediaSound->RegisterComponent();
+    }
+
+    if (!MediaPlayer->OpenSource(Video))
+    {
+        HandleVideoOpenFailed(Video->GetUrl());
+        return false;
+    }
+
+    // Full screen, letterboxed on black. Below the echo darkness (-100), so the
+    // darkness opens over the memory and closes over its end.
+    VideoBrush = MakeShared<FSlateBrush>();
+    VideoBrush->SetResourceObject(MediaTexture);
+    VideoBrush->ImageSize = FVector2D(1280.0, 720.0);
+    VideoWidget = SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+        .BorderBackgroundColor(FLinearColor::Black)
+        .Padding(0.0f)
+        .Visibility(EVisibility::HitTestInvisible)
+        [
+            SNew(SScaleBox)
+            .Stretch(EStretch::ScaleToFit)
+            [
+                SNew(SImage).Image(VideoBrush.Get())
+            ]
+        ];
+    Viewport->AddViewportWidgetContent(VideoWidget.ToSharedRef(), -150);
+
+    if (MediaSound)
+    {
+        MediaSound->Start();
+    }
+    SetPlayerInputIgnored(true);
+
+    bScenePlaying = true;
+    bEndingSent = false;
+    bShowingReturnLines = false;
+    EnsureSubtitleWidget();
+    SetActorTickEnabled(true);
+
+    UWWNSLogLibrary::LogEvent(
+        EWWNSLogChannel::Memory, EWWNSLogLevel::Info,
+        FString::Printf(TEXT("Memory video started: %s"), *Video->GetUrl()), this);
+    return true;
+}
+
+void AMemoryEchoScene::StopVideo()
+{
+    if (MediaPlayer)
+    {
+        MediaPlayer->Close();
+    }
+    if (MediaSound)
+    {
+        MediaSound->Stop();
+    }
+    if (VideoWidget.IsValid())
+    {
+        if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+        {
+            Viewport->RemoveViewportWidgetContent(VideoWidget.ToSharedRef());
+        }
+        VideoWidget.Reset();
+        SetPlayerInputIgnored(false);
+    }
+}
+
+void AMemoryEchoScene::SetPlayerInputIgnored(bool bIgnored)
+{
+    if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+    {
+        if (bIgnored)
+        {
+            PC->SetIgnoreMoveInput(true);
+            PC->SetIgnoreLookInput(true);
+        }
+        else
+        {
+            PC->ResetIgnoreMoveInput();
+            PC->ResetIgnoreLookInput();
+        }
+    }
+}
+
+void AMemoryEchoScene::HandleVideoOpenFailed(FString FailedUrl)
+{
+    UWWNSLogLibrary::LogEvent(
+        EWWNSLogChannel::Memory, EWWNSLogLevel::Error,
+        FString::Printf(TEXT("Could not open the memory video %s; ending the scene."), *FailedUrl), this);
+    // Let the trigger close the darkness and return the player.
+    HandleSequenceFinished();
+}
+
 void AMemoryEchoScene::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    StopVideo();
     if (SequencePlayer && bScenePlaying)
     {
         SequencePlayer->Stop();

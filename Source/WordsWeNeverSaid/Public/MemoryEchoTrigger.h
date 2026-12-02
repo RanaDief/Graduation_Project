@@ -11,6 +11,10 @@ class UTexture2D;
 class SEchoIris;
 class UMemoryEchoDataAsset;
 class AMemoryEchoScene;
+class AStaticMeshActor;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class USoundBase;
 
 /**
  * Place this on an object that should play a Memory Echo when the player
@@ -68,6 +72,39 @@ public:
      */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo")
     TObjectPtr<AMemoryEchoScene> MemoryScene;
+
+    // ---- Reaction -----------------------------------------------------------
+    // What happens in the room the moment the player interacts: the object
+    // falls and breaks, and a symbol elsewhere lights up and stays lit.
+
+    /** Optional. Tips off the wall, falls to the floor and shatters on interaction. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction")
+    TObjectPtr<AActor> FallingObject;
+
+    /** Played where FallingObject shatters. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction")
+    TObjectPtr<USoundBase> ShatterSound;
+
+    /** Number of pieces FallingObject breaks into. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction", meta = (ClampMin = "0", ClampMax = "40"))
+    int32 ShatterPieces = 14;
+
+    /**
+     * Optional. Lights up on interaction and stays lit, e.g. the square symbol on
+     * the hospital door. Its first material needs Color and Intensity
+     * parameters (M_MemoryGlow does).
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction")
+    TObjectPtr<AStaticMeshActor> SymbolToLight;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction")
+    FLinearColor SymbolColor = FLinearColor(0.08f, 0.42f, 1.0f, 1.0f);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction", meta = (ClampMin = "0.0"))
+    float SymbolIntensity = 10.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo|Reaction", meta = (ClampMin = "0.05"))
+    float SymbolFadeSeconds = 1.5f;
 
     // ---- Echo visuals -------------------------------------------------------
     // Nothing happens to the room until the player interacts. On interaction
@@ -172,6 +209,10 @@ private:
     /** The view is shut: hand the camera back and open the view on the player. */
     void FinishScene();
 
+    void StartReaction();
+    void StepReaction();
+    void Shatter(const FVector& Where);
+
     /** Arms the trigger for a player who was already inside the sphere at BeginPlay. */
     void ArmForPawnsAlreadyInRange();
 
@@ -192,6 +233,24 @@ private:
 
     FTimerHandle PendingPlayTimer;
     FTimerHandle SceneExitTimer;
+    FTimerHandle ReactionTimer;
+    bool bReactionStarted = false;
+
+    /** Movable stand-in for FallingObject while it falls. */
+    UPROPERTY(Transient)
+    TObjectPtr<AStaticMeshActor> FallingCopy;
+    FVector FallStart = FVector::ZeroVector;
+    FVector FallAway = FVector::ZeroVector;    // horizontal, off the wall
+    FRotator FallStartRotation = FRotator::ZeroRotator;
+    float FallFloorZ = 0.0f;
+    float ReactionElapsed = 0.0f;
+    bool bFalling = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> SymbolMaterial;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UPointLightComponent> SymbolLight;
     float CloseSeconds = 4.5f;   // how long the current close takes
     bool bScenePlaying = false;  // MemoryScene is on screen
     bool bPlayPending = false;   // visuals started, memory screen not shown yet
