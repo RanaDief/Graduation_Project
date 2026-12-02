@@ -102,3 +102,6 @@ Saved/
 .vscode/compileCommands_WordsWeNeverSaid
 .vscode/compileCommands_Default
 .ignore
+# Python bytecode from editor scripts in Tools/
+__pycache__/
+*.pyc
