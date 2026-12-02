@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "MemoryEchoDataAsset.h"
+#include "MemoryEchoScene.h"
 #include "MemoryEchoSubsystem.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -207,7 +208,7 @@ void AMemoryEchoTrigger::OnInteractPressed()
 
 void AMemoryEchoTrigger::Interact()
 {
-    if (bPlayPending || bEchoPlaying)
+    if (bPlayPending || bEchoPlaying || bScenePlaying)
     {
         return;
     }
@@ -220,7 +221,7 @@ void AMemoryEchoTrigger::Interact()
     }
 
     bPlayPending = true;
-    BeginEchoVisuals();
+    BeginEchoVisuals(PresentationDelaySeconds);
     GetWorldTimerManager().SetTimer(
         PendingPlayTimer, this, &AMemoryEchoTrigger::FinishPendingPlay, PresentationDelaySeconds, false);
 }
@@ -271,9 +272,13 @@ bool AMemoryEchoTrigger::PlayMemory()
     if (bActivated)
     {
         bHasPlayed = true;
-        if (!bEchoPlaying)
+        if (MemoryScene)
         {
-            BeginEchoVisuals();
+            StartScene();
+        }
+        else if (!bEchoPlaying)
+        {
+            BeginEchoVisuals(PresentationDelaySeconds);
         }
     }
     else
@@ -285,7 +290,7 @@ bool AMemoryEchoTrigger::PlayMemory()
     return bActivated;
 }
 
-void AMemoryEchoTrigger::BeginEchoVisuals()
+void AMemoryEchoTrigger::BeginEchoVisuals(float InCloseSeconds)
 {
     if (!bEnableEchoVisuals)
     {
@@ -293,6 +298,7 @@ void AMemoryEchoTrigger::BeginEchoVisuals()
     }
 
     EnsureIris();
+    CloseSeconds = InCloseSeconds;
     bEchoPlaying = true;
     EchoElapsed = 0.0f;
     UpdateTickEnabled();
@@ -437,9 +443,51 @@ void AMemoryEchoTrigger::DismissEcho()
     EndEchoVisuals();
 }
 
+void AMemoryEchoTrigger::StartScene()
+{
+    MemoryScene->OnSceneEnding.AddUniqueDynamic(this, &AMemoryEchoTrigger::HandleSceneEnding);
+    if (!MemoryScene->PlayScene())
+    {
+        MemoryScene->OnSceneEnding.RemoveDynamic(this, &AMemoryEchoTrigger::HandleSceneEnding);
+        EndEchoVisuals();
+        return;
+    }
+
+    bScenePlaying = true;
+
+    // The view is shut and the camera has cut to the memory: open onto it.
+    EndEchoVisuals();
+}
+
+void AMemoryEchoTrigger::HandleSceneEnding()
+{
+    if (!bScenePlaying || GetWorldTimerManager().IsTimerActive(SceneExitTimer))
+    {
+        return;
+    }
+
+    const float Seconds = FMath::Max(MemoryScene ? MemoryScene->EndLeadSeconds : 0.0f, 0.15f);
+    BeginEchoVisuals(Seconds);
+    GetWorldTimerManager().SetTimer(SceneExitTimer, this, &AMemoryEchoTrigger::FinishScene, Seconds, false);
+}
+
+void AMemoryEchoTrigger::FinishScene()
+{
+    bScenePlaying = false;
+    if (MemoryScene)
+    {
+        MemoryScene->OnSceneEnding.RemoveDynamic(this, &AMemoryEchoTrigger::HandleSceneEnding);
+        MemoryScene->StopScene();
+    }
+
+    // Back in the hospital: open the view on the player again.
+    EndEchoVisuals();
+}
+
 void AMemoryEchoTrigger::EnsurePresentation()
 {
-    if (!PresentationComponentClass || SpawnedPresentation)
+    // A memory scene replaces the memory screen.
+    if (!PresentationComponentClass || SpawnedPresentation || MemoryScene)
     {
         return;
     }
@@ -514,7 +562,7 @@ void AMemoryEchoTrigger::Tick(float DeltaSeconds)
 
     // Close over the lead-in so the view is shut just as the memory screen
     // appears; open again at the fade-out speed.
-    const float CloseSpeed = 1.0f / FMath::Max(PresentationDelaySeconds, 0.15f);
+    const float CloseSpeed = 1.0f / FMath::Max(CloseSeconds, 0.15f);
     const float OpenSpeed = 1.0f / FMath::Max(EchoFadeSeconds, 0.05f);
     IrisClosed = FMath::FInterpConstantTo(
         IrisClosed, bEchoPlaying ? 1.0f : 0.0f, DeltaSeconds, bEchoPlaying ? CloseSpeed : OpenSpeed);

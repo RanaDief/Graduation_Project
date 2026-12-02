@@ -10,6 +10,7 @@ class USphereComponent;
 class UTexture2D;
 class SEchoIris;
 class UMemoryEchoDataAsset;
+class AMemoryEchoScene;
 
 /**
  * Place this on an object that should play a Memory Echo when the player
@@ -57,6 +58,16 @@ public:
      */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo")
     TSubclassOf<UActorComponent> PresentationComponentClass;
+
+    /**
+     * Optional. A memory to live through as a small scene, for example the
+     * father-and-son memory behind the family photo. When set, the darkness
+     * closes, opens again on the scene, closes over the scene's last
+     * EndLeadSeconds and opens back on the player. The memory screen
+     * (PresentationComponentClass) is not shown, since the scene replaces it.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo")
+    TObjectPtr<AMemoryEchoScene> MemoryScene;
 
     // ---- Echo visuals -------------------------------------------------------
     // Nothing happens to the room until the player interacts. On interaction
@@ -144,13 +155,22 @@ private:
 
     void OnInteractPressed();
 
-    void BeginEchoVisuals();
+    /** Starts closing the view; it is fully shut after InCloseSeconds. */
+    void BeginEchoVisuals(float InCloseSeconds);
     void EnsureIris();
     void RedrawIris();
     void FinishPendingPlay();
     void EnsurePresentation();
     void TearDownPresentation();
     void UpdateTickEnabled();
+
+    /** Plays MemoryScene and opens the view on it. */
+    void StartScene();
+    /** Called by MemoryScene near its end: close the view over the last moments. */
+    UFUNCTION()
+    void HandleSceneEnding();
+    /** The view is shut: hand the camera back and open the view on the player. */
+    void FinishScene();
 
     /** Arms the trigger for a player who was already inside the sphere at BeginPlay. */
     void ArmForPawnsAlreadyInRange();
@@ -171,6 +191,9 @@ private:
     TObjectPtr<UActorComponent> SpawnedPresentation;
 
     FTimerHandle PendingPlayTimer;
+    FTimerHandle SceneExitTimer;
+    float CloseSeconds = 4.5f;   // how long the current close takes
+    bool bScenePlaying = false;  // MemoryScene is on screen
     bool bPlayPending = false;   // visuals started, memory screen not shown yet
     bool bEchoPlaying = false;   // view is closed or closing
     bool bHasPlayed = false;     // the memory is spent
