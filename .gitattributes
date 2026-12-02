@@ -30,3 +30,4 @@
 *.cpp text eol=lf
 *.h   text eol=lf
 *.ini text eol=lf
+*.webm filter=lfs diff=lfs merge=lfs -text
