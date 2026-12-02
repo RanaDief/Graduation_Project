@@ -9,7 +9,9 @@ Safe to run again: it updates its own assets and actors, leaves the rest alone.
 When the player presses E at the family photo next to the bed, the photo
 tips off the wall and shatters on the floor, the square symbol on the hospital
 door lights up blue (and stays lit), and the darkness closes into the memory:
-a 15 s video of the father and son laughing over a photo album on the sofa.
+a 15 s video of the father, kneeling to squeeze into the blanket fort his
+young son built in the living room, nearly bringing the roof down, and the two
+of them lying inside reading by flashlight.
 
 The video (Content/Movies/M_Memory_FatherSon.webm, VP9 + Opus so it plays on
 Linux as well as Windows) was generated with Canva's video generator
