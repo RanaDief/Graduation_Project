@@ -46,6 +46,19 @@ void AWWNS_PlayerController::SetControlMode(EWWNSControlMode NewMode)
     OnControlModeChanged.Broadcast(NewMode, PreviousMode);
 }
 
+void AWWNS_PlayerController::WWNSControlMode(const FString& ModeName)
+{
+    const int64 Value = StaticEnum<EWWNSControlMode>()->GetValueByNameString(ModeName);
+    if (Value == INDEX_NONE)
+    {
+        UE_LOG(LogWWNSPlayer, Warning,
+            TEXT("Unknown control mode '%s'. Use Exploration, Inspection or Puzzle."),
+            *ModeName);
+        return;
+    }
+    SetControlMode(static_cast<EWWNSControlMode>(Value));
+}
+
 UInputMappingContext* AWWNS_PlayerController::GetModeContext(EWWNSControlMode Mode) const
 {
     switch (Mode)

@@ -79,6 +79,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "Input")
     EWWNSControlMode GetControlMode() const { return ControlMode; }
 
+    /**
+     * Console command for testing mode switches before inspection and
+     * puzzles exist, e.g. "WWNSControlMode Puzzle".
+     */
+    UFUNCTION(Exec)
+    void WWNSControlMode(const FString& ModeName);
+
 protected:
 
     virtual void BeginPlay() override;
