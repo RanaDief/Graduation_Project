@@ -3,12 +3,19 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
+#include "WWNSCarryComponent.h"
+#include "WWNSInspectionComponent.h"
+#include "WWNSInteractionComponent.h"
 #include "WWNSLog.h"
 
 AWWNS_PlayerCharacter::AWWNS_PlayerCharacter()
 {
     PrimaryActorTick.bCanEverTick = false;
+
+    // Deliberate walking pace; no sprint (Core-Gameplay, Locomotion).
+    GetCharacterMovement()->MaxWalkSpeed = 275.0f;
 
     // First person: the body turns with the view horizontally; the camera
     // alone tilts up and down.
@@ -20,6 +27,18 @@ AWWNS_PlayerCharacter::AWWNS_PlayerCharacter()
     FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, BaseEyeHeight));
     FirstPersonCamera->bUsePawnControlRotation = true;
+
+    // Held and inspected objects use first-person rendering: drawn scaled
+    // toward the eye so they do not clip into a nearby wall, while looking the
+    // same size on screen. Lower values protect against closer walls but push
+    // objects toward the near clip plane; UWWNSInspectionComponent::
+    // GetMinHoldDistance keeps them clear of it.
+    FirstPersonCamera->SetEnableFirstPersonScale(true);
+    FirstPersonCamera->SetFirstPersonScale(0.5f);
+
+    Interaction = CreateDefaultSubobject<UWWNSInteractionComponent>(TEXT("Interaction"));
+    Inspection = CreateDefaultSubobject<UWWNSInspectionComponent>(TEXT("Inspection"));
+    Carry = CreateDefaultSubobject<UWWNSCarryComponent>(TEXT("Carry"));
 
     // Floating camera with no visible body by default (architecture doc §7).
     // The body mesh never takes part in collision or interaction traces.
@@ -79,6 +98,18 @@ void AWWNS_PlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
     {
         Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AWWNS_PlayerCharacter::Interact);
     }
+    if (InspectRotateAction)
+    {
+        Input->BindAction(InspectRotateAction, ETriggerEvent::Triggered, this, &AWWNS_PlayerCharacter::InspectRotate);
+    }
+    if (InspectZoomAction)
+    {
+        Input->BindAction(InspectZoomAction, ETriggerEvent::Triggered, this, &AWWNS_PlayerCharacter::InspectZoom);
+    }
+    if (InspectExitAction)
+    {
+        Input->BindAction(InspectExitAction, ETriggerEvent::Started, this, &AWWNS_PlayerCharacter::InspectExit);
+    }
 
     if (!MoveAction || !LookAction)
     {
@@ -107,5 +138,20 @@ void AWWNS_PlayerCharacter::Look(const FInputActionValue& Value)
 
 void AWWNS_PlayerCharacter::Interact()
 {
-    OnInteractPressed();
+    Interaction->Interact();
+}
+
+void AWWNS_PlayerCharacter::InspectRotate(const FInputActionValue& Value)
+{
+    Inspection->Rotate(Value.Get<FVector2D>());
+}
+
+void AWWNS_PlayerCharacter::InspectZoom(const FInputActionValue& Value)
+{
+    Inspection->Zoom(Value.Get<float>());
+}
+
+void AWWNS_PlayerCharacter::InspectExit()
+{
+    Inspection->EndInspection();
 }
