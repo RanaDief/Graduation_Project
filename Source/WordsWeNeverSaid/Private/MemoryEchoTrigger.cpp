@@ -2,7 +2,6 @@
 #include "MemoryEchoTrigger.h"
 
 #include "Components/SphereComponent.h"
-#include "Components/InputComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
@@ -16,6 +15,7 @@
 #include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 #include "TimerManager.h"
+#include "WWNSCollision.h"
 #include "WWNSLogLibrary.h"
 #include "Widgets/SLeafWidget.h"
 
@@ -85,12 +85,12 @@ AMemoryEchoTrigger::AMemoryEchoTrigger()
     InteractionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionSphere"));
     SetRootComponent(InteractionSphere);
 
-    // Overlap only: the trigger must never block the player or the camera.
+    // Only the interaction trace sees it: it never blocks the player or the camera.
     InteractionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     InteractionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
-    InteractionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-    InteractionSphere->SetGenerateOverlapEvents(true);
-    InteractionSphere->SetSphereRadius(InteractionRadius);
+    InteractionSphere->SetCollisionResponseToChannel(ECC_WWNSInteractable, ECR_Block);
+    InteractionSphere->SetGenerateOverlapEvents(false);
+    InteractionSphere->SetSphereRadius(AimRadius);
 }
 
 void AMemoryEchoTrigger::OnConstruction(const FTransform& Transform)
@@ -98,21 +98,14 @@ void AMemoryEchoTrigger::OnConstruction(const FTransform& Transform)
     Super::OnConstruction(Transform);
 
     // Keep the editor preview in step with the properties.
-    InteractionSphere->SetSphereRadius(InteractionRadius);
+    InteractionSphere->SetSphereRadius(AimRadius);
 }
 
 void AMemoryEchoTrigger::BeginPlay()
 {
     Super::BeginPlay();
 
-    InteractionSphere->SetSphereRadius(InteractionRadius);
-    InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &AMemoryEchoTrigger::HandleBeginOverlap);
-    InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &AMemoryEchoTrigger::HandleEndOverlap);
-
-    // A player who spawns inside the sphere gets no begin-overlap event, because
-    // the overlap already exists before the delegates above are bound. Pick them
-    // up on the next tick, once the pawn is possessed.
-    GetWorldTimerManager().SetTimerForNextTick(this, &AMemoryEchoTrigger::ArmForPawnsAlreadyInRange);
+    InteractionSphere->SetSphereRadius(AimRadius);
 
     if (!Memory)
     {
@@ -122,90 +115,22 @@ void AMemoryEchoTrigger::BeginPlay()
     }
 }
 
-void AMemoryEchoTrigger::ArmForPawnsAlreadyInRange()
+bool AMemoryEchoTrigger::CanInteract_Implementation(AActor* /*InteractingActor*/) const
 {
-    if (bPlayerInRange)
-    {
-        return;
-    }
-
-    TArray<AActor*> Overlapping;
-    InteractionSphere->GetOverlappingActors(Overlapping, APawn::StaticClass());
-    for (AActor* Actor : Overlapping)
-    {
-        HandleBeginOverlap(InteractionSphere, Actor, nullptr, INDEX_NONE, false, FHitResult());
-        if (bPlayerInRange)
-        {
-            break;
-        }
-    }
+    return Memory && !bHasPlayed && !bPlayPending && !bEchoPlaying;
 }
 
-void AMemoryEchoTrigger::HandleBeginOverlap(
-    UPrimitiveComponent* /*OverlappedComponent*/, AActor* OtherActor,
-    UPrimitiveComponent* /*OtherComp*/, int32 /*OtherBodyIndex*/, bool /*bFromSweep*/,
-    const FHitResult& /*SweepResult*/)
+void AMemoryEchoTrigger::Interact_Implementation(AActor* /*InteractingActor*/)
 {
-    APawn* Pawn = Cast<APawn>(OtherActor);
-    if (!Pawn || !Pawn->IsPlayerControlled())
-    {
-        return;
-    }
-
-    APlayerController* PC = Cast<APlayerController>(Pawn->GetController());
-    if (!PC || bPlayerInRange)
-    {
-        return;
-    }
-
-    // Route input here while the player stands close enough.
-    EnableInput(PC);
-    if (InputComponent)
-    {
-        InputComponent->BindKey(InteractKey, IE_Pressed, this, &AMemoryEchoTrigger::OnInteractPressed);
-    }
-
-    bPlayerInRange = true;
-    UpdateTickEnabled();
-
-    UWWNSLogLibrary::LogEvent(
-        EWWNSLogChannel::Interaction, EWWNSLogLevel::Info,
-        FString::Printf(TEXT("In range. Press %s to play the memory."), *InteractKey.ToString()),
-        this);
+    BeginEcho();
 }
 
-void AMemoryEchoTrigger::HandleEndOverlap(
-    UPrimitiveComponent* /*OverlappedComponent*/, AActor* OtherActor,
-    UPrimitiveComponent* /*OtherComp*/, int32 /*OtherBodyIndex*/)
+FText AMemoryEchoTrigger::GetInteractionPrompt_Implementation() const
 {
-    APawn* Pawn = Cast<APawn>(OtherActor);
-    if (!Pawn || !Pawn->IsPlayerControlled())
-    {
-        return;
-    }
-
-    if (APlayerController* PC = Cast<APlayerController>(Pawn->GetController()))
-    {
-        DisableInput(PC);
-    }
-
-    bPlayerInRange = false;
-    UpdateTickEnabled();
-
-    UWWNSLogLibrary::LogEvent(
-        EWWNSLogChannel::Interaction, EWWNSLogLevel::Verbose,
-        TEXT("Out of range."), this);
+    return PromptText;
 }
 
-void AMemoryEchoTrigger::OnInteractPressed()
-{
-    if (bPlayerInRange)
-    {
-        Interact();
-    }
-}
-
-void AMemoryEchoTrigger::Interact()
+void AMemoryEchoTrigger::BeginEcho()
 {
     if (bPlayPending || bEchoPlaying)
     {
