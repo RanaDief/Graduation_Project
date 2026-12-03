@@ -102,3 +102,7 @@ Saved/
 .vscode/compileCommands_WordsWeNeverSaid
 .vscode/compileCommands_Default
 .ignore
+# Local tool config and archives (machine-specific)
+.mcp.json
+.codex/
+Docs.zip
