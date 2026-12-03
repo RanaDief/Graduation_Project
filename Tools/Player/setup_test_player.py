@@ -18,11 +18,15 @@ What it makes
   /Game/Core/Player/Input/IA_Jump        Bool
   /Game/Core/Player/Input/IA_Interact    Bool
   /Game/Core/Player/Input/IMC_Default    WASD, mouse, Space, E
-  /Game/Core/Player/BP_PlayerController  AWWNS_PlayerController + IMC_Default
+  /Game/Core/Player/Input/IA_InspectRotate  Axis2D  turn the inspected object
+  /Game/Core/Player/Input/IA_InspectZoom    Axis1D  wheel, positive = closer
+  /Game/Core/Player/Input/IA_InspectExit    Bool    put the object back
+  /Game/Core/Player/Input/IMC_Inspection    mouse, wheel, E / right mouse
+  /Game/Core/Player/BP_PlayerController  AWWNS_PlayerController + both contexts
   /Game/Core/Player/BP_PlayerCharacter   AWWNS_PlayerCharacter + the actions,
                                          with the UE mannequin as a temporary
                                          visible body (head hidden)
-  /Game/Core/Game/BP_GameMode            spawns the two Blueprints above
+  /Game/Core/Game/BP_GameMode            spawns the two Blueprints above, with AWWNS_HUD
 
 The mannequin body is a placeholder for testing. The design is a floating
 first-person camera with no body: untick "Show Body In First Person" on
@@ -125,16 +129,39 @@ def build_input():
     return imc, move, look, jump, interact
 
 
-def build_controller(imc):
+def build_inspection_input():
+    rotate = make_action("IA_InspectRotate", u.InputActionValueType.AXIS2D)
+    zoom = make_action("IA_InspectZoom", u.InputActionValueType.AXIS1D)
+    exit_action = make_action("IA_InspectExit", u.InputActionValueType.BOOLEAN)
+
+    imc = load_or_create("IMC_Inspection", INPUT_DIR, u.InputMappingContext,
+                         u.InputMappingContext_Factory())
+    mappings = [
+        # Raw mouse delta; the inspection component has invert options.
+        mapping(rotate, "Mouse2D"),
+        mapping(zoom, "MouseWheelAxis"),
+        mapping(exit_action, "E"),
+        mapping(exit_action, "RightMouseButton"),
+    ]
+    data = imc.get_editor_property("default_key_mappings")
+    data.set_editor_property("mappings", mappings)
+    imc.set_editor_property("default_key_mappings", data)
+    eal.save_loaded_asset(imc)
+
+    return imc, rotate, zoom, exit_action
+
+
+def build_controller(imc, inspection_imc):
     bp = load_or_create_blueprint("BP_PlayerController", PLAYER_DIR, u.WWNS_PlayerController)
     cdo = u.get_default_object(bp.generated_class())
     cdo.set_editor_property("default_mapping_context", imc)
+    cdo.set_editor_property("inspection_mapping_context", inspection_imc)
     u.BlueprintEditorLibrary.compile_blueprint(bp)
     eal.save_loaded_asset(bp)
     return bp
 
 
-def build_character(move, look, jump, interact):
+def build_character(move, look, jump, interact, rotate, zoom, exit_action):
     bp = load_or_create_blueprint("BP_PlayerCharacter", PLAYER_DIR, u.WWNS_PlayerCharacter)
     cdo = u.get_default_object(bp.generated_class())
 
@@ -142,6 +169,9 @@ def build_character(move, look, jump, interact):
     cdo.set_editor_property("look_action", look)
     cdo.set_editor_property("jump_action", jump)
     cdo.set_editor_property("interact_action", interact)
+    cdo.set_editor_property("inspect_rotate_action", rotate)
+    cdo.set_editor_property("inspect_zoom_action", zoom)
+    cdo.set_editor_property("inspect_exit_action", exit_action)
     cdo.set_editor_property("show_body_in_first_person", True)
 
     body = cdo.get_editor_property("mesh")
@@ -167,6 +197,7 @@ def build_game_mode(controller_bp, character_bp):
     cdo = u.get_default_object(bp.generated_class())
     cdo.set_editor_property("player_controller_class", controller_bp.generated_class())
     cdo.set_editor_property("default_pawn_class", character_bp.generated_class())
+    cdo.set_editor_property("hud_class", u.WWNS_HUD)
     u.BlueprintEditorLibrary.compile_blueprint(bp)
     eal.save_loaded_asset(bp)
     return bp
@@ -174,8 +205,9 @@ def build_game_mode(controller_bp, character_bp):
 
 def main():
     imc, move, look, jump, interact = build_input()
-    controller = build_controller(imc)
-    character = build_character(move, look, jump, interact)
+    inspection_imc, rotate, zoom, exit_action = build_inspection_input()
+    controller = build_controller(imc, inspection_imc)
+    character = build_character(move, look, jump, interact, rotate, zoom, exit_action)
     build_game_mode(controller, character)
     u.log("[setup_test_player] done")
 
