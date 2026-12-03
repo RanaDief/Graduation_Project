@@ -1,7 +1,7 @@
 # Player Character Base and Component Plan
 
 Owner: Core Gameplay & Interaction (Developer 1)
-Status: proposal for review. Nothing in sections 4–8 is implemented yet.
+Status: steps 1–8 implemented on `feature/player-character-base` (see section 6a). Step 9 (head bob) not started. Section 7 decisions are still open; the implementation uses the recommended defaults.
 Sources: `05-Architecture-Design.md` §6–11 and §31–33, `GameDesignDocument.md` §5.2, §6.1–6.2 and §12, `Gameplay/Core-Gameplay.md`.
 
 ---
@@ -38,11 +38,11 @@ The rule from the architecture document drives every decision here: **the charac
 
 It must **not** contain: puzzle rules, clue tracking, memory logic, pressure values, UI widgets, or object-specific behaviour.
 
-### Base-class changes still to make
+### Base-class changes (done)
 
 | Change | Why |
 |---|---|
-| Set a slower default `MaxWalkSpeed` (proposal: 250–300 cm/s, to tune in play) | The engine default 600 cm/s is a run; the GDD asks for a deliberate pace. |
+| Set a slower default `MaxWalkSpeed` (now 275 cm/s, to tune in play) | The engine default 600 cm/s is a run; the GDD asks for a deliberate pace. |
 | Replace the `OnInteractPressed` hook with a call to the interaction component | The hook was a placeholder until the component exists. |
 | Add `GetInteractionComponent()` / `GetInspectionComponent()` / `GetCarryComponent()` | Lets Blueprints and other systems reach components without casting chains. |
 | Keep the mannequin body off in the final `BP_PlayerCharacter` | Design is a floating camera (§7). |
@@ -160,6 +160,25 @@ Each step ends with something testable in PIE in `L_Development`.
 9. **Optional:** head bob behind an accessibility toggle.
 
 Steps 1–7 complete the Level 1 prototype loop. Step 8 is needed from Level 2 on (placing items in the living room).
+
+---
+
+## 6a. Implementation status
+
+| Step | Where | Tested in PIE |
+|---|---|---|
+| 1 Base class | `AWWNS_PlayerCharacter`: 275 cm/s, components `Interaction` / `Inspection` / `Carry` with getters; `Interactable` trace channel (`ECC_GameTraceChannel1`, `WWNSCollision.h`, `DefaultEngine.ini`) | yes |
+| 2 Focus | `UWWNSInteractionComponent`: 200 cm, 15 Hz, Exploration only, line-of-sight check, `OnFocusChanged`, custom depth on focus, `wwns.Interaction.Debug 1` draws the trace | yes |
+| 3 Routing | IA_Interact → `InteractionComponent->Interact()`; `OnInteractPressed` removed | yes (real E key) |
+| 4 Echo trigger | `AMemoryEchoTrigger` implements `IWWNSInteractable`; key and overlap code removed; `InteractionRadius` replaced by `AimRadius` (30 cm aim target), prompt "Remember"; `Interact()` renamed `BeginEcho()` with a core redirect | yes (focus + E played `Level1_PositiveMemory`) |
+| 5 Feedback | `AWWNS_HUD` (canvas): reticle, "E  Inspect / Pick up / Place / Put back", rejection text, inspection name/description/controls. Set as `BP_GameMode` HUD. A UMG version can replace it later. | yes (screenshots) |
+| 6 Inspection | `UWWNSInspectionComponent` + `UWWNSInspectableComponent`; `IA_InspectRotate` / `IA_InspectZoom` / `IA_InspectExit`, `IMC_Inspection` (mouse, wheel, E / right mouse) | begin/exit with real E key, view and overlay yes; rotate/zoom with a real mouse **not tested** (input cannot be injected on this machine) |
+| 7 Level 1 | `BP_Level1PuzzleComponent`: BeginPlay binds the player's `OnObjectInspected` to new `HandleObjectInspected(InspectedActor, ClueID)`, which maps ClueID `FamilyPhoto` / `FrozenClock` / `Bracelet` to `RegisterClueInspection`. Fixed: only the photo branch called `CheckAllCluesInspected`, so inspecting the clock last never triggered the memory. | clue flags yes; memory flag needs `PositiveMemoryData` set on the component in the level (not instance-editable, so the test copy could not set it) |
+| 8 Carry | `UWWNSCarryableComponent` (ItemID), `UWWNSPlacementTargetComponent` (AcceptedItemIDs, AimRadius, lock option, placed/removed/rejected events), `UWWNSCarryComponent` | pick up, reject on wrong spot, place and snap, pick up again, put back to last resting spot: yes |
+
+How to set up a Level 1 clue: add a **WWNS Inspectable** component to the object's actor and set **Clue ID** (`FamilyPhoto`, `FrozenClock` or `Bracelet`), **Display Name** and **Description**. The object needs a visible static mesh. Add `BP_Level1PuzzleComponent` to one actor in the level and set its `PositiveMemoryData`.
+
+Inspection view (decision 3): neither option in section 7. The object is hidden and a copy of its meshes is held in front of the camera with first-person rendering, so it keeps the room's lighting and cannot clip into walls. Camera `FirstPersonScale` is 0.5; the hold distance is kept clear of the near clip plane.
 
 ---
 
