@@ -1,0 +1,74 @@
+# Rendering and Builds
+
+How the game renders, and how to make a packaged build. Target: a commercial PC release (Windows first, Linux too).
+
+## Rendering pipeline
+
+Set in `Config/DefaultEngine.ini` (`[/Script/Engine.RendererSettings]`). All lighting is **dynamic**: lights, memory events and distortion effects change at runtime, so nothing is baked and there is no "Build Lighting" step.
+
+| Feature | Setting | Why |
+|---|---|---|
+| Global illumination | Lumen (`r.DynamicGlobalIlluminationMethod=1`) | Bounced light from lamps and windows, reacts to runtime changes. |
+| Reflections | Lumen (`r.ReflectionMethod=1`) | Matches the GI. |
+| Mesh distance fields | On | Required by software Lumen (works on any SM5 GPU). |
+| Static lighting | Off (`r.AllowStaticLighting=False`) | No lightmaps; keep every light **Movable**. Stationary/Static lights will look wrong. |
+| Shadows | Virtual Shadow Maps | Sharp, stable shadows; pairs with Nanite. |
+| Anti-aliasing | TSR | Default; players can switch in Settings > Graphics. |
+| Hardware ray tracing | Compiled in, **off by default** | Players with RT GPUs can turn on Settings > Graphics > Ray Tracing (hardware Lumen). |
+| Motion blur | Off by default | Comfort; first-person puzzle game. |
+
+### Graphics APIs
+
+| Platform | Primary | Fallback |
+|---|---|---|
+| Windows | DirectX 12, SM6 | DirectX 11, SM5 (older GPUs) |
+| Linux | Vulkan SM6 | Vulkan SM5 |
+
+### Quality presets and first launch
+
+The quality presets (Low → Cinematic) scale Lumen, shadows, reflections and so on through the engine's scalability groups; the Settings menu exposes them.
+
+On the **first launch of a packaged build**, the game benchmarks the CPU/GPU and picks a preset (`UWWNSGameUserSettings::AutoDetectQualityOnFirstRun`). It runs once per machine and never in the editor. After a big rendering change that makes old saved presets wrong, raise `CurrentAutoDetectVersion` in `WWNSGameUserSettings.cpp` so every player is detected again once.
+
+### Rules for content
+
+- Every light is **Movable**.
+- Avoid many overlapping shadow-casting lights in one room (GDD §12.4); prefer one key light plus emissive/bounce.
+- Use Nanite for dense static meshes; keep translucent and masked materials to what is needed.
+- Profile representative scenes early (`stat unit`, `stat gpu`, `ProfileGPU`) on the team's target hardware, and record results.
+
+## Making a build
+
+Close the editor first, then from the project folder:
+
+```bash
+Scripts/BuildGame.sh                 # Linux, Development
+Scripts/BuildGame.sh Shipping        # Linux, release build
+Scripts/BuildGame.sh Shipping --clean
+```
+
+```bat
+Scripts\BuildGame.bat                rem Windows, Development
+Scripts\BuildGame.bat Shipping       rem Windows, release build
+```
+
+The script builds the code, cooks the content, packages it (pak + IoStore, compressed) and copies it to `Packaged/<Platform>-<Config>/` (git-ignored). The full log goes to `Packaged/Logs/`. It fails, with the errors printed, if the build fails or the cook reports errors, so a "succeeded" build is one worth sharing.
+
+Engine location: `UE_ROOT` environment variable; defaults are `/opt/unreal-engine` (Linux) and `C:\Program Files\Epic Games\UE_5.8` (Windows). Windows builds need to be made on Windows.
+
+| Config | Use |
+|---|---|
+| **Development** | Team testing and playtests. Has the console (`~`) and logs. |
+| **Shipping** | Anything given to players (release, festival, store). No console, no logging, no debug files. |
+
+The `Packaging` settings in `Config/DefaultGame.ini` match the script, so **Platforms > Package Project** in the editor gives the same result.
+
+### Before a build
+
+- **New map?** Add it to `+MapsToCook` in `Config/DefaultGame.ini`. A map missing there opens in the editor but not in the build.
+- **Asset only referenced from config** (Project Settings, not from a level or Blueprint)? Add its folder to `+DirectoriesToAlwaysCook`.
+- Bump `ProjectVersion` in `DefaultGame.ini` for a build you hand out; it shows in the menus.
+
+### After a build
+
+Run it from `Packaged/...` (not the editor) and check: main menu loads, Play reaches gameplay, settings apply and persist after restart, and the frame rate on the target hardware. Record the hardware and config in the test notes (GDD §12.4).

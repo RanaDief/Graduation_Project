@@ -30,3 +30,7 @@
 *.cpp text eol=lf
 *.h   text eol=lf
 *.ini text eol=lf
+
+# Windows batch files must keep CRLF line endings
+*.bat text eol=crlf
+*.sh text eol=lf
