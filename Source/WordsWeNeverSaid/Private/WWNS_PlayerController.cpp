@@ -26,6 +26,7 @@ void AWWNS_PlayerController::BeginPlay()
     // which must be registered before the contexts are added.
     if (UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
     {
+        Settings->AutoDetectQualityOnFirstRun();
         Settings->ApplyCustomSettings(this);
     }
     UWWNSGameUserSettings::RegisterRebindableContexts(GetLocalPlayer());

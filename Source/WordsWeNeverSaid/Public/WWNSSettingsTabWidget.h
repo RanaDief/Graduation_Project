@@ -31,6 +31,9 @@ public:
     void Setup(UWWNSSettingsMenuWidget* InMenu, int32 InIndex, const FText& Label, UTexture2D* Icon);
     void SetSelected(bool bSelected);
 
+    /** False when the bound widgets are missing (the editor's thumbnail renderer builds incomplete trees). */
+    bool IsComplete() const { return TabButton && IconImage && LabelText; }
+
 protected:
 
     UPROPERTY(BlueprintReadOnly, Category = "Settings Tab", meta = (BindWidget))

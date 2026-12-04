@@ -106,3 +106,6 @@ Saved/
 .mcp.json
 .codex/
 Docs.zip
+
+# Packaged builds and their logs (Scripts/BuildGame.sh, BuildGame.bat)
+Packaged/
