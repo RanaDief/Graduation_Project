@@ -87,7 +87,7 @@ Each memory's `UMemoryEchoDataAsset` (e.g. `DA_Level1_PositiveMemory`) has a **M
 | `EchoAudio` | Sound (soft reference) | Plays in 2D (inside the player's head) when the memory activates; fades out over 1 s when the echo is closed. |
 | `EchoVFX` | Niagara system (soft reference) | Spawned on the trigger (or the object that activated the memory); deactivated when the echo is closed, so live particles finish naturally. |
 | `PressureDelta` | float | Broadcast as `OnMemoryPressureChange` on activation (negative calms). The emotional pressure system binds to it when it is built. |
-| `SubtitleText` | multi-line text | Shown at the bottom of the screen for the length of the audio or the time it takes to read, whichever is longer. Follows Settings > Accessibility: Subtitles on/off, Subtitle Size, Subtitle Background. |
+| `SubtitleText` | multi-line text | Sent to the game's subtitle system ([Docs/UI/Subtitles.md](../UI/Subtitles.md)) at priority `Normal`, for the length of the audio or the time it takes to read, whichever is longer; cleared when the echo closes. |
 
 ### Flow
 
@@ -98,7 +98,7 @@ Player interacts with AMemoryEchoTrigger
 UMemoryEchoSubsystem::ActivateMemoryFrom(Memory, Trigger)
     ├─ OnMemoryActivated        → BP_MemoryEchoPresentationComponent shows the memory screen
     ├─ OnMemoryPressureChange   → pressure system (when it exists)
-    └─ audio, VFX on the trigger, subtitle
+    └─ audio, VFX on the trigger, subtitle (UWWNSSubtitleSubsystem)
     ↓
 Player closes the memory screen → DismissEcho
     ↓

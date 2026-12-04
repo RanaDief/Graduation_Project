@@ -4,7 +4,6 @@
 #include "Components/AudioComponent.h"
 #include "Engine/AssetManager.h"
 #include "Engine/GameInstance.h"
-#include "Engine/GameViewportClient.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -14,21 +13,12 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
-#include "TimerManager.h"
 #include "WWNSLogLibrary.h"
-#include "WWNSSubtitleLine.h"
+#include "WWNSSubtitleSubsystem.h"
 
 namespace
 {
-    /** Above the memory screen and the rest of the game UI. */
-    constexpr int32 SubtitleZOrder = 500;
     constexpr float AudioFadeOutSeconds = 1.0f;
-
-    /** How long a subtitle with no audio stays: long enough to read it. */
-    float ReadingSeconds(const FText& Text)
-    {
-        return FMath::Clamp(1.5f + 0.06f * Text.ToString().Len(), 3.0f, 12.0f);
-    }
 }
 
 void UMemoryEchoSubsystem::Deinitialize()
@@ -43,15 +33,6 @@ void UMemoryEchoSubsystem::Deinitialize()
         }
     }
     Presentations.Reset();
-
-    if (SubtitleWidget.IsValid())
-    {
-        if (UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient())
-        {
-            Viewport->RemoveViewportWidgetContent(SubtitleWidget.ToSharedRef());
-        }
-        SubtitleWidget.Reset();
-    }
     Super::Deinitialize();
 }
 
@@ -198,7 +179,11 @@ void UMemoryEchoSubsystem::StartPresentation(FPresentation& Presentation)
         // As long as the audio, but never shorter than it takes to read. A
         // looping sound has no length; its subtitle stays until the echo stops.
         const bool bLooping = AudioSeconds >= INDEFINITELY_LOOPING_DURATION;
-        ShowSubtitle(Memory, bLooping ? 0.0f : FMath::Max(AudioSeconds, ReadingSeconds(Memory->SubtitleText)));
+        if (UWWNSSubtitleSubsystem* Subtitles = GetGameInstance()->GetSubsystem<UWWNSSubtitleSubsystem>())
+        {
+            Presentation.SubtitleId = Subtitles->ShowSubtitle(Memory->SubtitleText,
+                bLooping ? -1.0f : FMath::Max(AudioSeconds, UWWNSSubtitleSubsystem::GetReadingSeconds(Memory->SubtitleText)));
+        }
         Played.Add(TEXT("subtitle"));
     }
 
@@ -229,7 +214,10 @@ void UMemoryEchoSubsystem::StopPresentation(UMemoryEchoDataAsset* Memory)
     {
         VFX->Deactivate(); // lets live particles finish, then auto-destroys
     }
-    HideSubtitle(Memory);
+    if (UWWNSSubtitleSubsystem* Subtitles = GetGameInstance()->GetSubsystem<UWWNSSubtitleSubsystem>())
+    {
+        Subtitles->ClearSubtitle(Presentation.SubtitleId);
+    }
 
     // Dropping the handle lets the assets unload once nothing else uses them;
     // a load still in flight is cancelled.
@@ -243,50 +231,5 @@ void UMemoryEchoSubsystem::StopPresentation(UMemoryEchoDataAsset* Memory)
         {
             Presentation.Load->CancelHandle();
         }
-    }
-}
-
-void UMemoryEchoSubsystem::ShowSubtitle(UMemoryEchoDataAsset* Memory, float Seconds)
-{
-    UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient();
-    if (Viewport && !SubtitleWidget.IsValid())
-    {
-        SubtitleWidget = SNew(SWWNSSubtitleLine);
-    }
-    if (Viewport && !SubtitleWidget->GetParentWidget().IsValid())
-    {
-        Viewport->AddViewportWidgetContent(SubtitleWidget.ToSharedRef(), SubtitleZOrder);
-    }
-    if (SubtitleWidget.IsValid())
-    {
-        SubtitleWidget->SetLine(Memory->SubtitleText);
-    }
-
-    SubtitleMemoryID = Memory->MemoryID;
-
-    FTimerManager& Timers = GetGameInstance()->GetTimerManager();
-    Timers.ClearTimer(SubtitleTimer);
-    if (Seconds > 0.0f)
-    {
-        TWeakObjectPtr<UMemoryEchoDataAsset> WeakMemory = Memory;
-        Timers.SetTimer(SubtitleTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakMemory]()
-        {
-            HideSubtitle(WeakMemory.Get());
-        }), Seconds, false);
-    }
-}
-
-void UMemoryEchoSubsystem::HideSubtitle(UMemoryEchoDataAsset* Memory)
-{
-    // Only the memory that owns the line may clear it.
-    if (!Memory || SubtitleMemoryID != Memory->MemoryID)
-    {
-        return;
-    }
-    SubtitleMemoryID = NAME_None;
-    GetGameInstance()->GetTimerManager().ClearTimer(SubtitleTimer);
-    if (SubtitleWidget.IsValid())
-    {
-        SubtitleWidget->SetLine(FText::GetEmpty());
     }
 }

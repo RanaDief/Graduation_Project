@@ -6,7 +6,6 @@
 #include "MemoryEchoSubsystem.generated.h"
 
 class AActor;
-class SWWNSSubtitleLine;
 class UAudioComponent;
 class UMemoryEchoDataAsset;
 class UNiagaraComponent;
@@ -29,7 +28,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
  *
  *   Trigger (or Blueprint) -> ActivateMemory -> OnMemoryActivated   (UI: BP_MemoryEchoPresentationComponent)
  *                                            -> OnMemoryPressureChange (pressure system, when it exists)
- *                                            -> EchoAudio, EchoVFX, subtitle (played here)
+ *                                            -> EchoAudio, EchoVFX (played here), SubtitleText (UWWNSSubtitleSubsystem)
  *
  * Audio and VFX are soft references on the data asset; they are loaded in the
  * background by PreloadPresentation (the trigger calls it as the echo begins)
@@ -90,21 +89,16 @@ private:
         TWeakObjectPtr<AActor> Source;
         TWeakObjectPtr<UAudioComponent> Audio;
         TWeakObjectPtr<UNiagaraComponent> VFX;
+        int32 SubtitleId = 0; // in UWWNSSubtitleSubsystem
         bool bWantsPlay = false; // activated; plays as soon as the assets are loaded
         bool bPlaying = false;
     };
 
     void OnPresentationLoaded(FName MemoryID);
     void StartPresentation(FPresentation& Presentation);
-    void ShowSubtitle(UMemoryEchoDataAsset* Memory, float Seconds);
-    void HideSubtitle(UMemoryEchoDataAsset* Memory);
 
     TSet<FName> ActivatedMemoryIDs;
 
     /** By MemoryID. The load handle keeps the assets in memory while it is here. */
     TMap<FName, FPresentation> Presentations;
-
-    TSharedPtr<SWWNSSubtitleLine> SubtitleWidget;
-    FName SubtitleMemoryID;
-    FTimerHandle SubtitleTimer;
 };
