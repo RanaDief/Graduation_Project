@@ -1,6 +1,6 @@
 # Settings screen
 
-Opened from **Settings** on the start screen. The same key art and logo, a tab column under the logo (**General**, **Graphics**, **Audio**, **Controls**, **Accessibility**), and a panel of rows on the right. Every row shows its label on the left and its value on the right. A choice is shown as `< value >` and a slider as `[ ---o--- ]`. Under the rows are a description of the selected setting and the **Restore Defaults** and **Apply Changes** buttons. **• Back** sits at the bottom left and the build version at the bottom right.
+Opened from **Settings** on the start screen. The same key art and logo. Right of the logo is a column of tabs (**General**, **Graphics**, **Audio**, **Controls**, **Accessibility**), each an icon above its label; the selected one sits in a soft box with `›` `‹` marks either side. A faint line separates the tabs from the rows, which sit straight on the art in the right half of the screen. Every row shows its label on the left and its value on the right. A choice is shown as `< value >` and a slider as `[ ---o--- ]`. Under the rows are a one-line description of the selected setting and two framed buttons, **Restore Defaults <** and **Apply Changes >**. **• Back** sits at the bottom left and the build version under the tabs.
 
 ## Pieces
 
@@ -12,7 +12,7 @@ Opened from **Settings** on the start screen. The same key art and logo, a tab c
 | `WBP_SettingsMenu` | `Content/UI/Menus/Settings/` | Layout and look. Class Defaults set **Row Class**, **Tab Class** and **Tab Icons**. |
 | `WBP_SettingsTab` | `Content/UI/Menus/Settings/` | One tab: icon and label. C++ parent `UWWNSSettingsTabWidget`. |
 | `WBP_SettingRow` | `Content/UI/Menus/Settings/` | One row: label, `<`/`>` arrows, a slider in `[ ]`, and the value. C++ parent `UWWNSSettingRowWidget`. |
-| Textures | `Content/UI/Menus/Settings/Textures/` | Tab icons, the row highlight band, button frames, the slider bar and thumb, and the panel backing. |
+| Textures | `Content/UI/Menus/Settings/Textures/` | Tab icons, the selected-tab box (`T_SettingsTabHighlight`, with the chevrons drawn in), the tab divider, the row highlight band, button frames, the slider bar and thumb, and the panel backing (used by the leave-with-changes prompt). |
 | Sound classes | `Content/Audio/SoundClasses/` | `SC_Music`, `SC_SFX`, `SC_Ambience`, `SC_Voice`, and the `SM_PlayerVolume` mix the sliders adjust. |
 
 `WBP_MainMenu`'s **Settings Menu Class** is `WBP_SettingsMenu`. The main menu hides itself while settings are open and comes back with **Settings** selected.
