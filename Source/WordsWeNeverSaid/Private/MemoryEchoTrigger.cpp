@@ -74,6 +74,12 @@ namespace
 {
     // Small on purpose: it is stretched over the screen and the softness hides it.
     const FIntPoint IrisMaskSize(192, 108);
+
+    UMemoryEchoSubsystem* GetEchoSubsystem(const UObject* WorldContext)
+    {
+        const UGameInstance* GI = UGameplayStatics::GetGameInstance(WorldContext);
+        return GI ? GI->GetSubsystem<UMemoryEchoSubsystem>() : nullptr;
+    }
 }
 
 AMemoryEchoTrigger::AMemoryEchoTrigger()
@@ -144,6 +150,13 @@ void AMemoryEchoTrigger::BeginEcho()
         return;
     }
 
+    // Load the memory's audio and VFX while the view closes, so they are ready
+    // when it plays.
+    if (UMemoryEchoSubsystem* Subsystem = GetEchoSubsystem(this))
+    {
+        Subsystem->PreloadPresentation(Memory);
+    }
+
     bPlayPending = true;
     BeginEchoVisuals();
     GetWorldTimerManager().SetTimer(
@@ -170,8 +183,7 @@ bool AMemoryEchoTrigger::PlayMemory()
         return false;
     }
 
-    const UGameInstance* GI = UGameplayStatics::GetGameInstance(this);
-    UMemoryEchoSubsystem* Subsystem = GI ? GI->GetSubsystem<UMemoryEchoSubsystem>() : nullptr;
+    UMemoryEchoSubsystem* Subsystem = GetEchoSubsystem(this);
     if (!Subsystem)
     {
         UWWNSLogLibrary::LogMemoryEvent(
@@ -184,8 +196,9 @@ bool AMemoryEchoTrigger::PlayMemory()
     EnsurePresentation();
 
     // The subsystem owns the rules: it rejects invalid assets, empty IDs and
-    // repeat plays, then broadcasts to the presentation component.
-    const bool bActivated = Subsystem->ActivateMemory(Memory);
+    // repeat plays, then broadcasts to the presentation component and plays the
+    // memory's audio, VFX (on this trigger) and subtitle.
+    const bool bActivated = Subsystem->ActivateMemoryFrom(Memory, this);
 
     UWWNSLogLibrary::LogMemoryEvent(
         Memory->MemoryID,
@@ -339,6 +352,8 @@ void AMemoryEchoTrigger::RedrawIris()
 
 void AMemoryEchoTrigger::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    StopEchoPresentation();
+
     if (IrisWidget.IsValid())
     {
         if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
@@ -359,7 +374,16 @@ void AMemoryEchoTrigger::HandlePresentationClosed()
 void AMemoryEchoTrigger::DismissEcho()
 {
     TearDownPresentation();
+    StopEchoPresentation();
     EndEchoVisuals();
+}
+
+void AMemoryEchoTrigger::StopEchoPresentation()
+{
+    if (UMemoryEchoSubsystem* Subsystem = Memory ? GetEchoSubsystem(this) : nullptr)
+    {
+        Subsystem->StopPresentation(Memory);
+    }
 }
 
 void AMemoryEchoTrigger::EnsurePresentation()

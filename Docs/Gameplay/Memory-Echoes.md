@@ -74,4 +74,42 @@ Play Audio
     ↓
 Show Simple Visual
     ↓
-Echo Ends
+Echo Ends```
+
+---
+
+## Presentation: audio, VFX, subtitle and pressure
+
+Each memory's `UMemoryEchoDataAsset` (e.g. `DA_Level1_PositiveMemory`) has a **Memory | Presentation** group. Every field is optional; an empty field is skipped, so a memory with none of them works as before.
+
+| Field | Type | What happens |
+|---|---|---|
+| `EchoAudio` | Sound (soft reference) | Plays in 2D (inside the player's head) when the memory activates; fades out over 1 s when the echo is closed. |
+| `EchoVFX` | Niagara system (soft reference) | Spawned on the trigger (or the object that activated the memory); deactivated when the echo is closed, so live particles finish naturally. |
+| `PressureDelta` | float | Broadcast as `OnMemoryPressureChange` on activation (negative calms). The emotional pressure system binds to it when it is built. |
+| `SubtitleText` | multi-line text | Shown at the bottom of the screen for the length of the audio or the time it takes to read, whichever is longer. Follows Settings > Accessibility: Subtitles on/off, Subtitle Size, Subtitle Background. Also broadcast as `OnMemorySubtitle` (empty text when it goes). |
+
+### Flow
+
+```text
+Player interacts with AMemoryEchoTrigger
+    ↓  BeginEcho: darkness starts closing in; audio and VFX start loading in the background
+    ↓  (PresentationDelaySeconds, 4.5 s by default)
+UMemoryEchoSubsystem::ActivateMemoryFrom(Memory, Trigger)
+    ├─ OnMemoryActivated        → BP_MemoryEchoPresentationComponent shows the memory screen
+    ├─ OnMemoryPressureChange   → pressure system (when it exists)
+    └─ audio, VFX on the trigger, subtitle
+    ↓
+Player closes the memory screen → DismissEcho
+    ↓
+StopPresentation: audio fades, VFX finishes, subtitle clears, assets released
+```
+
+Audio and VFX are soft references (Docs/05-Architecture-Design.md, section 15): nothing is loaded until the echo begins, and the 4.5 s lead-in hides the load.
+
+### Using it from Blueprint
+
+- `ActivateMemory(Memory)` still works (for example from a puzzle component). Effects are placed on the player because there is no trigger; call `StopPresentation(Memory)` when your UI closes, otherwise the audio and subtitle run out on their own and a looping VFX stays until the level changes.
+- `ActivateMemoryFrom(Memory, Source)` places the VFX on `Source`.
+- `PreloadPresentation(Memory)` starts loading early, for example when the player enters the room.
+- Bind `OnMemoryPressureChange` and `OnMemorySubtitle` on the Memory Echo subsystem to react to them.
