@@ -2,6 +2,7 @@
 #include "WWNSLogLibrary.h"
 #include "WWNSLog.h"
 
+#if !NO_LOGGING // Shipping compiles logging out; these helpers are only used when it is on.
 namespace
 {
     // The log macros need a compile-time category, so a runtime channel is
@@ -31,6 +32,7 @@ namespace
         }
     }
 }
+#endif
 
 void UWWNSLogLibrary::LogEvent(
     EWWNSLogChannel Channel,

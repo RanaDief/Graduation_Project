@@ -35,7 +35,7 @@ On the **first launch of a packaged build**, the game benchmarks the CPU/GPU and
 - Every light is **Movable**.
 - Avoid many overlapping shadow-casting lights in one room (GDD §12.4); prefer one key light plus emissive/bounce.
 - Use Nanite for dense static meshes; keep translucent and masked materials to what is needed.
-- Profile representative scenes early (`stat unit`, `stat gpu`, `ProfileGPU`) on the team's target hardware, and record results.
+- Profile representative scenes early on the team's target hardware, and record results. In Development builds press **F3** for the performance overlay ([Performance-Overlay.md](Performance-Overlay.md)); `stat gpu` and `ProfileGPU` go deeper.
 
 ## Making a build
 
@@ -71,14 +71,14 @@ The `Packaging` settings in `Config/DefaultGame.ini` match the script, so **Plat
 
 ### After a build
 
-Run it from `Packaged/...` (not the editor) and check: main menu loads, Play reaches gameplay, settings apply and persist after restart, and the frame rate on the target hardware. Record the hardware and config in the test notes (GDD §12.4).
+Run it from `Packaged/...` (not the editor) and check: main menu loads, Play reaches gameplay, settings apply and persist after restart, and the frame rate on the target hardware (F3, or the `LogWWNSPerf` summary in the game's log). Record the hardware and config in the test notes (GDD §12.4).
 
 ### Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
 | `Access to the path '.../Engine/Programs/AutomationTool' is denied` | The engine is installed read-only. The scripts already redirect UAT's logs to `Packaged/Logs/UAT`; if you run `RunUAT` by hand, set `uebp_EngineSavedFolder` and `uebp_LogFolder` to a writable folder. |
-| `Cook failed`, exit 25, but the cook log says `Success - 0 error(s)` and the build log shows `Signal 11` | The cook finished but its process crashed while shutting down (seen once on Linux). Run the script again. |
+| `Cook failed`, exit 25, but the cook log says `Success - 0 error(s)` and the build log shows `Signal 11` | The cook finished but its process crashed while shutting down (a known engine issue on Linux). `BuildGame.sh` detects this and packages the cooked content anyway; if you ran `RunUAT` by hand, rerun it with `-skipbuild -skipcook`. |
 | `Unable to find package ... BP_GameInstance` (1 cook warning) | `GameInstanceClass` in `DefaultEngine.ini` points at a game instance that is not created yet (planned in `05-Architecture-Design.md`). Harmless: the engine uses its default one. Goes away when it is added. |
 | `Ensure ... AssetBaseClassLoaded ... GameFeatureData` at game start | The template's GameFeatureData scan in `DefaultGame.ini`. The editor needs it (an editor plugin loads GameFeatures) but the game does not have the plugin. Harmless; Shipping does not report it. |
 | First launch sits on a black/loading screen for ~30 s | The one-time graphics benchmark and shader warm-up. Later launches load in about a second. |
