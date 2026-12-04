@@ -65,7 +65,9 @@ Systems added later should read the stored values (for example, scale camera sha
 
 1. In the Input Action, set **Player Mappable Key Settings** with a unique **Name**.
 2. Make sure its mapping context is in **Rebindable Contexts** (Project Settings → WWNS Settings).
-3. Add an entry to **Key Bindings** with the display name, that mapping name and the default key. Composite actions such as Move need one entry per default key.
+3. Add an entry to **Key Bindings** with the display name, that mapping name and the default key.
+
+**Actions with several keys that use different modifiers** (such as Move, where W/S/A/D each swizzle or negate the axis) need a separate name for each key. In the mapping context, set each mapping's **Setting Behavior** to *Override Settings* and give it its own **Player Mappable Key Settings → Name** (`IMC_Default` uses `MoveForward`, `MoveBack`, `MoveLeft`, `MoveRight`). Then add one **Key Bindings** entry per name. Enhanced Input matches rebound keys by name only. If the keys share one name, every key gets the modifiers of whichever mapping is processed first; for Move, that made every key walk backwards.
 
 ## Sound classes
 
