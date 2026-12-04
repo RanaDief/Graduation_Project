@@ -426,6 +426,22 @@ void UWWNSSettingsMenuWidget::NativeOnInitialized()
     }
 }
 
+void UWWNSSettingsMenuWidget::NativePreConstruct()
+{
+    Super::NativePreConstruct();
+
+    // Show real tabs and rows in the widget designer, so the row and tab
+    // Blueprints can be restyled in place.
+    if (IsDesignTime())
+    {
+        BuildSettings();
+        SnapshotValues();
+        BuildTabs();
+        ShowConfirm(false);
+        SelectTab(0);
+    }
+}
+
 void UWWNSSettingsMenuWidget::NativeConstruct()
 {
     Super::NativeConstruct();
@@ -539,7 +555,7 @@ void UWWNSSettingsMenuWidget::SelectRow(int32 RowIndex)
             DescriptionText->SetText(Settings[RowSettings[SelectedRow]].Description);
         }
     }
-    if (!Rows[SelectedRow]->HasKeyboardFocus())
+    if (!IsDesignTime() && !Rows[SelectedRow]->HasKeyboardFocus())
     {
         Rows[SelectedRow]->SetKeyboardFocus();
     }
@@ -685,6 +701,10 @@ void UWWNSSettingsMenuWidget::ShowConfirm(bool bShow)
     {
         ConfirmPanel->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     }
+    if (IsDesignTime())
+    {
+        return;
+    }
     if (bShow)
     {
         SetKeyboardFocus();
@@ -712,6 +732,7 @@ void UWWNSSettingsMenuWidget::HandleConfirmCancel()   { ShowConfirm(false); }
 FReply UWWNSSettingsMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
     const FKey Key = InKeyEvent.GetKey();
+    UE_LOG(LogWWNSPlayer, Verbose, TEXT("Settings menu key %s (row %d)"), *Key.ToString(), SelectedRow);
 
     if (bConfirmOpen)
     {

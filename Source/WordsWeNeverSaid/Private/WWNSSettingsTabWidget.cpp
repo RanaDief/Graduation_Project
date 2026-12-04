@@ -10,13 +10,13 @@ void UWWNSSettingsTabWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     TabButton->OnClicked.AddDynamic(this, &UWWNSSettingsTabWidget::HandleClicked);
-    BaseStyle = TabButton->GetStyle();
 }
 
 void UWWNSSettingsTabWidget::Setup(UWWNSSettingsMenuWidget* InMenu, int32 InIndex, const FText& Label, UTexture2D* Icon)
 {
     Menu = InMenu;
     Index = InIndex;
+    BaseStyle = TabButton->GetStyle(); // the designer's style, before SetSelected changes it
     LabelText->SetText(Label);
     if (Icon)
     {

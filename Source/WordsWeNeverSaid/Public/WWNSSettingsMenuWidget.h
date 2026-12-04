@@ -103,6 +103,7 @@ public:
     float GetSettingValue(FName Id) const;
     void SetSettingValue(FName Id, float Value);
     int32 GetCurrentTab() const { return CurrentTab; }
+    int32 GetRowCount() const { return Rows.Num(); }
 
 protected:
 
@@ -147,6 +148,7 @@ protected:
     TObjectPtr<UButton> ConfirmCancelButton;
 
     virtual void NativeOnInitialized() override;
+    virtual void NativePreConstruct() override;
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;

@@ -5,6 +5,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Slider.h"
 #include "Components/TextBlock.h"
+#include "WWNSLog.h"
 #include "WWNSSettingsMenuWidget.h"
 
 #define LOCTEXT_NAMESPACE "WWNSSettings"
@@ -144,9 +145,20 @@ FReply UWWNSSettingRowWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry
 FReply UWWNSSettingRowWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
     const FKey Key = InKeyEvent.GetKey();
+    UE_LOG(LogWWNSPlayer, Verbose, TEXT("Setting row %d key %s"), Index, *Key.ToString());
     const bool bLeft = Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_LeftStick_Left;
     const bool bRight = Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right;
     const bool bAccept = Key == EKeys::Enter || Key == EKeys::SpaceBar || Key == EKeys::Gamepad_FaceButton_Bottom;
+    const bool bUp = Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_LeftStick_Up;
+    const bool bDown = Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::Gamepad_LeftStick_Down;
+
+    // Focusable widgets turn arrow keys into Slate navigation before they
+    // can bubble to the menu, so the row moves the selection itself.
+    if (Menu && (bUp || bDown))
+    {
+        Menu->SelectRow(FMath::Clamp(Index + (bUp ? -1 : 1), 0, Menu->GetRowCount() - 1));
+        return FReply::Handled();
+    }
 
     if (Menu && bRowEnabled)
     {

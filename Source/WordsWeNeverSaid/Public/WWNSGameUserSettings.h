@@ -32,64 +32,68 @@ public:
     /** The game's settings object. Never null in a correctly configured project. */
     static UWWNSGameUserSettings* Get();
 
+    /** The player's settings, for Blueprints (subtitles, camera shakes and so on). */
+    UFUNCTION(BlueprintPure, Category = "Settings", meta = (DisplayName = "Get WWNS Game User Settings"))
+    static UWWNSGameUserSettings* GetWWNSGameUserSettings() { return Get(); }
+
     // --- General --------------------------------------------------------------
 
     /** Horizontal field of view, degrees. */
-    UPROPERTY(Config) float FieldOfView;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|General") float FieldOfView;
     /** 0..1, 0.5 is neutral. Mapped to display gamma 1.7..2.7. */
-    UPROPERTY(Config) float Brightness;
-    UPROPERTY(Config) bool bShowReticle;
-    UPROPERTY(Config) bool bShowInteractionPrompts;
-    UPROPERTY(Config) bool bShowInspectionHints;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|General") float Brightness;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|General") bool bShowReticle;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|General") bool bShowInteractionPrompts;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|General") bool bShowInspectionHints;
 
     // --- Graphics (on top of the engine's scalability groups) -----------------
 
     /** r.AntiAliasingMethod: 0 off, 1 FXAA, 2 TAA, 4 TSR. */
-    UPROPERTY(Config) int32 AntiAliasingMethod;
-    UPROPERTY(Config) bool bAmbientOcclusion;
-    UPROPERTY(Config) bool bMotionBlur;
-    UPROPERTY(Config) bool bChromaticAberration;
-    UPROPERTY(Config) bool bDepthOfField;
-    UPROPERTY(Config) bool bFilmGrain;
-    UPROPERTY(Config) bool bBloom;
-    UPROPERTY(Config) bool bLensFlares;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") int32 AntiAliasingMethod;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bAmbientOcclusion;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bMotionBlur;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bChromaticAberration;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bDepthOfField;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bFilmGrain;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bBloom;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bLensFlares;
     /** Hardware ray-traced Lumen; only used when the GPU and project support it. */
-    UPROPERTY(Config) bool bRayTracing;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Graphics") bool bRayTracing;
 
     // --- Audio (0..1) -----------------------------------------------------------
 
-    UPROPERTY(Config) float MasterVolume;
-    UPROPERTY(Config) float MusicVolume;
-    UPROPERTY(Config) float SFXVolume;
-    UPROPERTY(Config) float AmbienceVolume;
-    UPROPERTY(Config) float VoiceVolume;
-    UPROPERTY(Config) bool bMuteWhenUnfocused;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") float MasterVolume;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") float MusicVolume;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") float SFXVolume;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") float AmbienceVolume;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") float VoiceVolume;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Audio") bool bMuteWhenUnfocused;
 
     // --- Controls ---------------------------------------------------------------
 
     /** Multiplier on mouse look. */
-    UPROPERTY(Config) float MouseSensitivity;
-    UPROPERTY(Config) bool bInvertLookY;
-    UPROPERTY(Config) bool bInvertLookX;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Controls") float MouseSensitivity;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Controls") bool bInvertLookY;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Controls") bool bInvertLookX;
 
     // --- Accessibility ----------------------------------------------------------
 
-    UPROPERTY(Config) bool bSubtitles;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") bool bSubtitles;
     /** 0 small, 1 medium, 2 large, 3 extra large. */
-    UPROPERTY(Config) int32 SubtitleSize;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") int32 SubtitleSize;
     /** 0 none, 1 dim, 2 solid. */
-    UPROPERTY(Config) int32 SubtitleBackground;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") int32 SubtitleBackground;
     /** Multiplier on the whole interface. */
-    UPROPERTY(Config) float InterfaceScale;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") float InterfaceScale;
     /** 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia. */
-    UPROPERTY(Config) int32 ColorBlindMode;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") int32 ColorBlindMode;
     /** 1..10. */
-    UPROPERTY(Config) int32 ColorBlindStrength;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") int32 ColorBlindStrength;
     /** 0..1 multiplier for camera shakes. */
-    UPROPERTY(Config) float CameraShakeScale;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") float CameraShakeScale;
     /** 0..1 multiplier for emotional-pressure distortion effects (GDD 11.2). */
-    UPROPERTY(Config) float DistortionIntensity;
-    UPROPERTY(Config) bool bReduceFlashing;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") float DistortionIntensity;
+    UPROPERTY(Config, BlueprintReadOnly, Category = "Settings|Accessibility") bool bReduceFlashing;
 
     /** Whether the hardware and project allow ray tracing at all. */
     static bool IsRayTracingAvailable();
