@@ -60,16 +60,26 @@ echo "Building $CONFIG for Linux -> $OUT"
 echo "Log: $LOG"
 START=$(date +%s)
 
+COMMON=(-project="$PROJECT" -platform=Linux -clientconfig="$CONFIG"
+    -stage -package -pak -iostore -compressed
+    -archive -archivedirectory="$OUT"
+    -unattended -utf8output -nop4 "${EXTRA[@]}")
+
 set +e
-"$UAT" BuildCookRun \
-    -project="$PROJECT" \
-    -platform=Linux \
-    -clientconfig="$CONFIG" \
-    -build -cook -stage -package -pak -iostore -compressed \
-    -archive -archivedirectory="$OUT" \
-    -unattended -utf8output -nop4 \
-    "${CLEAN[@]}" "${EXTRA[@]}" 2>&1 | tee "$LOG"
+"$UAT" BuildCookRun "${COMMON[@]}" -build -cook "${CLEAN[@]}" 2>&1 | tee "$LOG"
 STATUS=${PIPESTATUS[0]}
+
+# Known engine issue: the cook finishes ("Success - 0 error(s)", log closed) and then the
+# cook process crashes while unloading editor plugins (Signal 11, exit 139). UAT then stops
+# with exit 25 before packaging. The cooked content is complete, so package it without
+# cooking again. A cook that reported errors still fails.
+if [[ $STATUS -eq 25 ]] && grep -q "ExitCode=139" "$LOG" \
+    && grep -q "Success - 0 error(s)" "$LOG"; then
+    echo
+    echo "The cook succeeded but its process crashed on exit (known engine issue). Packaging the cooked content."
+    "$UAT" BuildCookRun "${COMMON[@]}" -skipbuild -skipcook 2>&1 | tee -a "$LOG"
+    STATUS=${PIPESTATUS[0]}
+fi
 set -e
 
 MINUTES=$(( ($(date +%s) - START) / 60 ))
