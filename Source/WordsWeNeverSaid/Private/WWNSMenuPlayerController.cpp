@@ -15,6 +15,7 @@ void AWWNSMenuPlayerController::BeginPlay()
 
     if (UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
     {
+        Settings->AutoDetectQualityOnFirstRun();
         Settings->ApplyCustomSettings(this);
     }
 

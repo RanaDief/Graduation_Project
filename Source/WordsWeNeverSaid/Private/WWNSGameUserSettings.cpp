@@ -132,6 +132,25 @@ bool UWWNSGameUserSettings::IsRayTracingAvailable()
     return IsRayTracingEnabled();
 }
 
+void UWWNSGameUserSettings::AutoDetectQualityOnFirstRun()
+{
+    static constexpr int32 CurrentAutoDetectVersion = 1;
+
+    // The editor keeps its own scalability; a benchmark there would change the editor's.
+    if (GIsEditor || AutoDetectVersion >= CurrentAutoDetectVersion)
+    {
+        return;
+    }
+
+    RunHardwareBenchmark();
+    ApplyHardwareBenchmarkResults(); // applies the detected preset and saves
+    AutoDetectVersion = CurrentAutoDetectVersion;
+    SaveSettings();
+
+    UE_LOG(LogWWNSPlayer, Log, TEXT("First run: detected graphics quality %d (CPU %.0f, GPU %.0f)"),
+        GetOverallScalabilityLevel(), GetLastCPUBenchmarkResult(), GetLastGPUBenchmarkResult());
+}
+
 void UWWNSGameUserSettings::ApplyCustomSettings(const UObject* WorldContext)
 {
     // Brightness: neutral keeps the standard sRGB curve; otherwise a display gamma.

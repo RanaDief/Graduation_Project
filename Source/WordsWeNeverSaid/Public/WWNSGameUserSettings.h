@@ -98,6 +98,13 @@ public:
     /** Whether the hardware and project allow ray tracing at all. */
     static bool IsRayTracingAvailable();
 
+    /**
+     * On the first launch of a packaged game, benchmarks the machine and picks the
+     * matching quality preset (GameUserSettings auto-detect), then saves. Does nothing
+     * in the editor, or once it has run for the current AutoDetectVersion.
+     */
+    void AutoDetectQualityOnFirstRun();
+
     /** Applies the custom settings. World is used for audio; null uses the main audio device. */
     void ApplyCustomSettings(const UObject* WorldContext = nullptr);
 
@@ -123,4 +130,13 @@ public:
     // UGameUserSettings
     virtual void ApplyNonResolutionSettings() override;
     virtual void SetToDefaults() override;
+
+private:
+
+    /**
+     * Which auto-detect pass has run on this machine. Raise CurrentAutoDetectVersion
+     * in the .cpp (for example after a big rendering change) to detect again once.
+     */
+    UPROPERTY(Config)
+    int32 AutoDetectVersion = 0;
 };
