@@ -263,7 +263,6 @@ void UMemoryEchoSubsystem::ShowSubtitle(UMemoryEchoDataAsset* Memory, float Seco
     }
 
     SubtitleMemoryID = Memory->MemoryID;
-    OnMemorySubtitle.Broadcast(Memory, Memory->SubtitleText);
 
     FTimerManager& Timers = GetGameInstance()->GetTimerManager();
     Timers.ClearTimer(SubtitleTimer);
@@ -290,5 +289,4 @@ void UMemoryEchoSubsystem::HideSubtitle(UMemoryEchoDataAsset* Memory)
     {
         SubtitleWidget->SetLine(FText::GetEmpty());
     }
-    OnMemorySubtitle.Broadcast(Memory, FText::GetEmpty());
 }

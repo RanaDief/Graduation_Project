@@ -24,12 +24,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     float, PressureDelta
 );
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
-    FOnMemorySubtitle,
-    UMemoryEchoDataAsset*, Memory,
-    const FText&, Text
-);
-
 /**
  * Owns the Memory Echo rules and plays a memory's presentation.
  *
@@ -61,14 +55,6 @@ public:
      */
     UPROPERTY(BlueprintAssignable, Category = "Memory Echo")
     FOnMemoryPressureChange OnMemoryPressureChange;
-
-    /**
-     * Broadcast when an echo's subtitle appears, and with empty text when it
-     * goes. Sent whether or not the player has subtitles on; the built-in
-     * subtitle line follows the player's settings.
-     */
-    UPROPERTY(BlueprintAssignable, Category = "Memory Echo")
-    FOnMemorySubtitle OnMemorySubtitle;
 
     /**
      * Activate a memory and play its presentation. Effects appear at the
