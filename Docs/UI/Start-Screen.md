@@ -18,7 +18,7 @@ The first screen of the packaged game: the key art with the logo, and **New Game
 
 - **New Game** opens **New Game Level** (Class Defaults of `WBP_MainMenu`; currently `L_Development` until Level 1 has its own map).
 - **Continue** is disabled while `CanContinue` returns false, which it does until a save system exists. Override `CanContinue` and handle `OnContinueRequested` then.
-- **Settings** (the `OptionsButton`) calls `OnOptionsRequested`; the settings menu will open from there.
+- **Settings** (the `OptionsButton`) opens the settings menu (**Settings Menu Class**, see `Settings-Screen.md`) and then calls `OnOptionsRequested`.
 - **Quit** exits the game (ends PIE in the editor).
 - The menu fades in from black over **Fade In Time** (1.5 s). The first enabled button gets keyboard/gamepad focus; arrow keys skip disabled buttons.
 - One button is selected at a time. Hovering with the mouse selects it, as does moving with the keyboard/gamepad, so there is never a second highlight. The selected button uses its **Hovered** brush and **Selected Label Color**; the rest use **Label Color** (Class Defaults → Main Menu|Style).
