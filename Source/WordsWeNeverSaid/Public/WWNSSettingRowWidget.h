@@ -62,6 +62,9 @@ public:
     void Refresh(const FText& ValueText, float SliderValue, bool bEnabled);
 
     void SetSelected(bool bSelected);
+
+    /** False when the bound widgets are missing (the editor's thumbnail renderer builds incomplete trees). */
+    bool IsComplete() const { return LabelText && ValueText && PrevButton && NextButton && ValueSlider; }
     bool IsCapturingKey() const { return bCapturingKey; }
     void BeginKeyCapture();
     void CancelKeyCapture();

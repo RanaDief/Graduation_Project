@@ -470,6 +470,10 @@ void UWWNSSettingsMenuWidget::BuildTabs()
     for (int32 t = 0; t < TabCount; ++t)
     {
         UWWNSSettingsTabWidget* Tab = CreateWidget<UWWNSSettingsTabWidget>(this, TabClass);
+        if (!Tab || !Tab->IsComplete())
+        {
+            continue;
+        }
         Tab->Setup(this, t, TabName(t), TabIcons.IsValidIndex(t) ? TabIcons[t].Get() : nullptr);
         TabList->AddChild(Tab);
         Tabs.Add(Tab);
@@ -503,6 +507,10 @@ void UWWNSSettingsMenuWidget::RebuildRows()
             continue;
         }
         UWWNSSettingRowWidget* Row = CreateWidget<UWWNSSettingRowWidget>(this, RowClass);
+        if (!Row || !Row->IsComplete())
+        {
+            continue;
+        }
         Row->Setup(this, Rows.Num(), D.Kind, D.Label, D.Min, D.Max, D.Step);
         RowList->AddChild(Row);
         Rows.Add(Row);
