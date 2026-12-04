@@ -1,6 +1,7 @@
 #include "WWNSMainMenuWidget.h"
 
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "WWNSLog.h"
@@ -13,6 +14,21 @@ void UWWNSMainMenuWidget::NativeOnInitialized()
     ContinueButton->OnClicked.AddDynamic(this, &UWWNSMainMenuWidget::HandleContinueClicked);
     OptionsButton->OnClicked.AddDynamic(this, &UWWNSMainMenuWidget::HandleOptionsClicked);
     QuitButton->OnClicked.AddDynamic(this, &UWWNSMainMenuWidget::HandleQuitClicked);
+
+    NewGameButton->OnHovered.AddDynamic(this, &UWWNSMainMenuWidget::HandleNewGameHovered);
+    ContinueButton->OnHovered.AddDynamic(this, &UWWNSMainMenuWidget::HandleContinueHovered);
+    OptionsButton->OnHovered.AddDynamic(this, &UWWNSMainMenuWidget::HandleOptionsHovered);
+    QuitButton->OnHovered.AddDynamic(this, &UWWNSMainMenuWidget::HandleQuitHovered);
+
+    for (UButton* Button : GetButtons())
+    {
+        BaseStyles.Add(Button, Button->GetStyle());
+    }
+}
+
+TArray<UButton*, TInlineAllocator<4>> UWWNSMainMenuWidget::GetButtons() const
+{
+    return { NewGameButton.Get(), ContinueButton.Get(), OptionsButton.Get(), QuitButton.Get() };
 }
 
 void UWWNSMainMenuWidget::NativeConstruct()
@@ -25,6 +41,8 @@ void UWWNSMainMenuWidget::NativeConstruct()
     FadeElapsed = 0.0f;
     SetRenderOpacity(FadeInTime > 0.0f ? 0.0f : 1.0f);
 
+    SelectedButton = nullptr;
+    ApplySelectedLook(nullptr);
     FocusFirstButton();
 }
 
@@ -37,6 +55,71 @@ void UWWNSMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
         FadeElapsed = FMath::Min(FadeElapsed + InDeltaTime, FadeInTime);
         SetRenderOpacity(FMath::SmoothStep(0.0f, 1.0f, FadeElapsed / FadeInTime));
     }
+
+    UpdateSelection();
+}
+
+void UWWNSMainMenuWidget::UpdateSelection()
+{
+    UButton* Focused = nullptr;
+    for (UButton* Button : GetButtons())
+    {
+        if (Button->HasKeyboardFocus())
+        {
+            Focused = Button;
+            break;
+        }
+    }
+
+    if (Focused)
+    {
+        if (Focused != SelectedButton)
+        {
+            SelectedButton = Focused;
+            ApplySelectedLook(Focused);
+        }
+    }
+    else if (!bLeaving && SelectedButton && SelectedButton->GetIsEnabled()
+        && GetVisibility() != ESlateVisibility::Collapsed && GetVisibility() != ESlateVisibility::Hidden)
+    {
+        // A click on the background took focus away; keep the menu usable
+        // from the keyboard. A menu opened on top should hide this one.
+        SelectedButton->SetKeyboardFocus();
+    }
+}
+
+void UWWNSMainMenuWidget::ApplySelectedLook(UButton* Selected)
+{
+    for (UButton* Button : GetButtons())
+    {
+        const FButtonStyle* Base = BaseStyles.Find(Button);
+        if (!Base)
+        {
+            continue;
+        }
+
+        const bool bSelected = Button == Selected;
+        FButtonStyle Style = *Base;
+        if (bSelected)
+        {
+            Style.Normal = Base->Hovered;
+        }
+        Button->SetStyle(Style);
+
+        if (UTextBlock* Label = Cast<UTextBlock>(Button->GetContent()))
+        {
+            Label->SetColorAndOpacity(bSelected ? SelectedLabelColor : LabelColor);
+        }
+    }
+}
+
+void UWWNSMainMenuWidget::SelectButton(UButton* Button)
+{
+    if (Button && Button->GetIsEnabled() && !bLeaving)
+    {
+        Button->SetKeyboardFocus();
+        UpdateSelection();
+    }
 }
 
 bool UWWNSMainMenuWidget::CanContinue_Implementation() const
@@ -46,11 +129,11 @@ bool UWWNSMainMenuWidget::CanContinue_Implementation() const
 
 void UWWNSMainMenuWidget::FocusFirstButton()
 {
-    for (UButton* Button : { NewGameButton.Get(), ContinueButton.Get(), OptionsButton.Get(), QuitButton.Get() })
+    for (UButton* Button : GetButtons())
     {
         if (Button && Button->GetIsEnabled())
         {
-            Button->SetKeyboardFocus();
+            SelectButton(Button);
             return;
         }
     }
@@ -85,6 +168,26 @@ void UWWNSMainMenuWidget::StartNewGame()
 void UWWNSMainMenuWidget::QuitGame()
 {
     UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UWWNSMainMenuWidget::HandleNewGameHovered()
+{
+    SelectButton(NewGameButton);
+}
+
+void UWWNSMainMenuWidget::HandleContinueHovered()
+{
+    SelectButton(ContinueButton);
+}
+
+void UWWNSMainMenuWidget::HandleOptionsHovered()
+{
+    SelectButton(OptionsButton);
+}
+
+void UWWNSMainMenuWidget::HandleQuitHovered()
+{
+    SelectButton(QuitButton);
 }
 
 void UWWNSMainMenuWidget::HandleNewGameClicked()

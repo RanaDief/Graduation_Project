@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Styling/SlateTypes.h"
 #include "WWNSMainMenuWidget.generated.h"
 
 class UButton;
@@ -11,6 +12,11 @@ class UButton;
  * (Content/UI/Menus/WBP_MainMenu), which must contain four buttons named
  * NewGameButton, ContinueButton, OptionsButton and QuitButton; restyle or
  * rearrange them freely in the designer.
+ *
+ * One button is "selected" at a time: hovering a button with the mouse
+ * selects it, and so does moving with the keyboard or gamepad. The selected
+ * button is drawn with its Hovered brush and SelectedLabelColor, so mouse
+ * and keyboard look the same.
  *
  * Continue stays disabled until a save system exists (CanContinue).
  * Options calls OnOptionsRequested, for the options menu to hook into.
@@ -30,6 +36,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Main Menu", meta = (ClampMin = "0.0"))
     float FadeInTime = 1.5f;
 
+    /** Button text colour. Applied to a TextBlock placed directly in each button. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Main Menu|Style")
+    FSlateColor LabelColor = FSlateColor(FLinearColor(0.47f, 0.39f, 0.30f));
+
+    /** Text colour of the selected button. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Main Menu|Style")
+    FSlateColor SelectedLabelColor = FSlateColor(FLinearColor(0.86f, 0.70f, 0.50f));
+
     /** Whether Continue is enabled. False until saving exists. */
     UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category = "Main Menu")
     bool CanContinue() const;
@@ -47,6 +61,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Main Menu")
     void QuitGame();
+
+    /** Select a button and give it keyboard/gamepad focus. */
+    UFUNCTION(BlueprintCallable, Category = "Main Menu")
+    void SelectButton(UButton* Button);
 
     /** Give keyboard/gamepad focus to the first enabled button. */
     UFUNCTION(BlueprintCallable, Category = "Main Menu")
@@ -73,6 +91,18 @@ protected:
 private:
 
     UFUNCTION()
+    void HandleNewGameHovered();
+
+    UFUNCTION()
+    void HandleContinueHovered();
+
+    UFUNCTION()
+    void HandleOptionsHovered();
+
+    UFUNCTION()
+    void HandleQuitHovered();
+
+    UFUNCTION()
     void HandleNewGameClicked();
 
     UFUNCTION()
@@ -83,6 +113,18 @@ private:
 
     UFUNCTION()
     void HandleQuitClicked();
+
+    TArray<UButton*, TInlineAllocator<4>> GetButtons() const;
+
+    /** Keep the highlight on the focused button; win focus back if it strayed. */
+    void UpdateSelection();
+    void ApplySelectedLook(UButton* Selected);
+
+    /** Each button's designer style, before the selected look is applied. */
+    TMap<TObjectPtr<UButton>, FButtonStyle> BaseStyles;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UButton> SelectedButton;
 
     float FadeElapsed = 0.0f;
     bool bLeaving = false;
