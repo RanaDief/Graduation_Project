@@ -61,6 +61,8 @@ Engine location: `UE_ROOT` environment variable; defaults are `/opt/unreal-engin
 | **Development** | Team testing and playtests. Has the console (`~`) and logs. |
 | **Shipping** | Anything given to players (release, festival, store). No console, no logging, no debug files. |
 
+CI runs this same script on every pull request, and a version tag makes a release build: see [CI-CD.md](CI-CD.md).
+
 The `Packaging` settings in `Config/DefaultGame.ini` match the script, so **Platforms > Package Project** in the editor gives the same result.
 
 ### Before a build

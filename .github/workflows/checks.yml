@@ -1,0 +1,32 @@
+# Fast checks on GitHub's machines: no Unreal Engine, no LFS download.
+# Docs: Docs/Tech/CI-CD.md
+name: Checks
+
+on:
+  push:
+    branches: [main, Development]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository:
+    name: Repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false # only the pointers are checked
+
+      - name: LFS, file sizes, JSON, merge markers
+        run: python3 Scripts/CI/check_repo.py
+
+      - name: Shell scripts
+        run: shellcheck --severity=warning Scripts/*.sh Scripts/CI/*.sh Tools/*.sh
