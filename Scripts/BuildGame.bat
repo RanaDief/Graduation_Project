@@ -46,6 +46,10 @@ set OUT=%PROJECT_DIR%\Packaged\Win64-%CONFIG%
 set LOG_DIR=%PROJECT_DIR%\Packaged\Logs
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 set LOG=%LOG_DIR%\BuildGame-Win64-%CONFIG%.log
+rem Keep UAT's own logs with ours (the engine folder may be read-only).
+set uebp_EngineSavedFolder=%LOG_DIR%\UAT
+set uebp_LogFolder=%LOG_DIR%\UAT
+if not exist "%LOG_DIR%\UAT" mkdir "%LOG_DIR%\UAT"
 
 set EXTRA=
 if /I "%CONFIG%"=="Shipping" set EXTRA=-nodebuginfo
@@ -67,7 +71,7 @@ if not "%STATUS%"=="0" (
 set ERRORS=0
 for /f %%C in ('findstr /R /C:"LogCook.*Error:" /C:"PackagingResults.*Error:" "%LOG%" ^| find /C /V ""') do set ERRORS=%%C
 echo Build succeeded with !ERRORS! cook errors.
-echo Run it with: "%OUT%\Windows\WordsWeNeverSaid.exe"
+echo Run it with: "%OUT%\WordsWeNeverSaid.exe"
 if not "!ERRORS!"=="0" (
     echo Cook errors found; check them before sharing this build:
     findstr /R /C:"LogCook.*Error:" /C:"PackagingResults.*Error:" "%LOG%"

@@ -13,7 +13,7 @@ Set in `Config/DefaultEngine.ini` (`[/Script/Engine.RendererSettings]`). All lig
 | Mesh distance fields | On | Required by software Lumen (works on any SM5 GPU). |
 | Static lighting | Off (`r.AllowStaticLighting=False`) | No lightmaps; keep every light **Movable**. Stationary/Static lights will look wrong. |
 | Shadows | Virtual Shadow Maps | Sharp, stable shadows; pairs with Nanite. |
-| Anti-aliasing | TSR | Default; players can switch in Settings > Graphics. |
+| Anti-aliasing | TSR (engine default) | Deliberately not set in config, so the player's Settings > Graphics choice wins. |
 | Hardware ray tracing | Compiled in, **off by default** | Players with RT GPUs can turn on Settings > Graphics > Ray Tracing (hardware Lumen). |
 | Motion blur | Off by default | Comfort; first-person puzzle game. |
 
@@ -72,3 +72,13 @@ The `Packaging` settings in `Config/DefaultGame.ini` match the script, so **Plat
 ### After a build
 
 Run it from `Packaged/...` (not the editor) and check: main menu loads, Play reaches gameplay, settings apply and persist after restart, and the frame rate on the target hardware. Record the hardware and config in the test notes (GDD §12.4).
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `Access to the path '.../Engine/Programs/AutomationTool' is denied` | The engine is installed read-only. The scripts already redirect UAT's logs to `Packaged/Logs/UAT`; if you run `RunUAT` by hand, set `uebp_EngineSavedFolder` and `uebp_LogFolder` to a writable folder. |
+| `Cook failed`, exit 25, but the cook log says `Success - 0 error(s)` and the build log shows `Signal 11` | The cook finished but its process crashed while shutting down (seen once on Linux). Run the script again. |
+| `Unable to find package ... BP_GameInstance` (1 cook warning) | `GameInstanceClass` in `DefaultEngine.ini` points at a game instance that is not created yet (planned in `05-Architecture-Design.md`). Harmless: the engine uses its default one. Goes away when it is added. |
+| `Ensure ... AssetBaseClassLoaded ... GameFeatureData` at game start | The template's GameFeatureData scan in `DefaultGame.ini`. The editor needs it (an editor plugin loads GameFeatures) but the game does not have the plugin. Harmless; Shipping does not report it. |
+| First launch sits on a black/loading screen for ~30 s | The one-time graphics benchmark and shader warm-up. Later launches load in about a second. |

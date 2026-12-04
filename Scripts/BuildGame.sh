@@ -45,6 +45,12 @@ LOG_DIR="$PROJECT_DIR/Packaged/Logs"
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/BuildGame-Linux-$CONFIG-$(date +%Y%m%d-%H%M%S).log"
 
+# UAT writes the cook log under Engine/Programs/AutomationTool/Saved by default, which
+# fails on a read-only engine install (/opt, distro packages). Keep it with our logs.
+export uebp_EngineSavedFolder="$LOG_DIR/UAT"
+export uebp_LogFolder="$LOG_DIR/UAT"
+mkdir -p "$uebp_LogFolder"
+
 EXTRA=()
 if [[ "$CONFIG" == "Shipping" ]]; then
     EXTRA=(-nodebuginfo)
@@ -73,12 +79,17 @@ WARNINGS=$(grep -cE "(LogCook|PackagingResults).*Warning:" "$LOG" || true)
 echo
 if [[ $STATUS -ne 0 ]]; then
     echo "BUILD FAILED (exit $STATUS) after ${MINUTES} min. Errors in the log:"
-    grep -E "Error:|ERROR:" "$LOG" | tail -20
+    grep -E "Error:|ERROR:|Exception" "$LOG" | tail -20
+    COOK_LOG=$(ls -t "$uebp_LogFolder"/Cook-*.txt 2>/dev/null | head -1 || true)
+    if [[ -n "$COOK_LOG" ]]; then
+        echo "Cook log: $COOK_LOG"
+        grep -E "Error:|Fatal" "$COOK_LOG" | tail -20
+    fi
     exit "$STATUS"
 fi
 
 echo "Build succeeded in ${MINUTES} min: $ERRORS cook errors, $WARNINGS cook warnings."
-echo "Run it with: \"$OUT/Linux/WordsWeNeverSaid.sh\""
+echo "Run it with: \"$OUT/WordsWeNeverSaid.sh\""
 if [[ $ERRORS -gt 0 ]]; then
     echo "Cook errors found; check them before sharing this build:"
     grep -E "^(LogCook|PackagingResults).*Error:|^ERROR:" "$LOG" | tail -20
