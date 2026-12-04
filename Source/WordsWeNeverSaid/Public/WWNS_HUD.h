@@ -44,4 +44,9 @@ private:
     void DrawPrompt(const FVector2D& Centre, const FText& Text, const FLinearColor& Color);
     void DrawInspection(const class UWWNSInspectableComponent& Inspectable);
     void DrawTextCentred(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale);
+
+    /** Player settings, read each frame (Settings > General). */
+    bool bDrawReticleSetting = true;
+    bool bDrawPromptSetting = true;
+    bool bDrawHintSetting = true;
 };

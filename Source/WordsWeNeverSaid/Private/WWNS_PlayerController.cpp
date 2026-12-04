@@ -3,6 +3,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
+#include "WWNSGameUserSettings.h"
 #include "WWNSLog.h"
 
 void AWWNS_PlayerController::BeginPlay()
@@ -20,6 +21,14 @@ void AWWNS_PlayerController::BeginPlay()
             TEXT("%s has no DefaultMappingContext; the player cannot move or look."),
             *GetName());
     }
+
+    // Player settings: audio for this world, and the player's rebound keys,
+    // which must be registered before the contexts are added.
+    if (UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
+    {
+        Settings->ApplyCustomSettings(this);
+    }
+    UWWNSGameUserSettings::RegisterRebindableContexts(GetLocalPlayer());
 
     // Nothing was active before, so there is no previous mode to clear.
     ApplyMappingContexts(ControlMode);

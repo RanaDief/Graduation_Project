@@ -6,6 +6,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "WWNSCarryComponent.h"
+#include "WWNSGameUserSettings.h"
 #include "WWNSInspectionComponent.h"
 #include "WWNSInteractionComponent.h"
 #include "WWNSLog.h"
@@ -49,6 +50,9 @@ AWWNS_PlayerCharacter::AWWNS_PlayerCharacter()
 void AWWNS_PlayerCharacter::BeginPlay()
 {
     Super::BeginPlay();
+
+    ApplyUserSettings();
+    UWWNSGameUserSettings::OnSettingsApplied.AddUObject(this, &AWWNS_PlayerCharacter::ApplyUserSettings);
 
     USkeletalMeshComponent* Body = GetMesh();
     Body->SetVisibility(bShowBodyInFirstPerson);
@@ -128,9 +132,29 @@ void AWWNS_PlayerCharacter::Move(const FInputActionValue& Value)
     AddMovementInput(GetActorRightVector(), Axis.X);
 }
 
+void AWWNS_PlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    UWWNSGameUserSettings::OnSettingsApplied.RemoveAll(this);
+    Super::EndPlay(EndPlayReason);
+}
+
+void AWWNS_PlayerCharacter::ApplyUserSettings()
+{
+    if (const UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
+    {
+        FirstPersonCamera->SetFieldOfView(Settings->FieldOfView);
+    }
+}
+
 void AWWNS_PlayerCharacter::Look(const FInputActionValue& Value)
 {
-    const FVector2D Axis = Value.Get<FVector2D>();
+    FVector2D Axis = Value.Get<FVector2D>();
+    if (const UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
+    {
+        Axis *= Settings->MouseSensitivity;
+        Axis.X *= Settings->bInvertLookX ? -1.0f : 1.0f;
+        Axis.Y *= Settings->bInvertLookY ? -1.0f : 1.0f;
+    }
 
     AddControllerYawInput(Axis.X);
     AddControllerPitchInput(Axis.Y);

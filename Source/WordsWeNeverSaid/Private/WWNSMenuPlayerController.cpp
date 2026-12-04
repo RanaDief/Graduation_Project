@@ -1,6 +1,7 @@
 #include "WWNSMenuPlayerController.h"
 
 #include "Blueprint/UserWidget.h"
+#include "WWNSGameUserSettings.h"
 #include "WWNSLog.h"
 
 void AWWNSMenuPlayerController::BeginPlay()
@@ -10,6 +11,11 @@ void AWWNSMenuPlayerController::BeginPlay()
     if (!IsLocalController())
     {
         return;
+    }
+
+    if (UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get())
+    {
+        Settings->ApplyCustomSettings(this);
     }
 
     FInputModeUIOnly InputMode;

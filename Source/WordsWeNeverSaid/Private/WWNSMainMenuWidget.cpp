@@ -5,6 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "WWNSLog.h"
+#include "WWNSSettingsMenuWidget.h"
 
 void UWWNSMainMenuWidget::NativeOnInitialized()
 {
@@ -203,7 +204,27 @@ void UWWNSMainMenuWidget::HandleContinueClicked()
 void UWWNSMainMenuWidget::HandleOptionsClicked()
 {
     UE_LOG(LogWWNSProgression, Log, TEXT("Options requested"));
+    OpenSettings();
     OnOptionsRequested();
+}
+
+void UWWNSMainMenuWidget::OpenSettings()
+{
+    if (!SettingsMenuClass || SettingsMenu)
+    {
+        return;
+    }
+    SettingsMenu = CreateWidget<UWWNSSettingsMenuWidget>(GetOwningPlayer(), SettingsMenuClass);
+    SettingsMenu->OnClosed.AddDynamic(this, &UWWNSMainMenuWidget::HandleSettingsClosed);
+    SetVisibility(ESlateVisibility::Collapsed);
+    SettingsMenu->AddToViewport(1);
+}
+
+void UWWNSMainMenuWidget::HandleSettingsClosed()
+{
+    SettingsMenu = nullptr;
+    SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    SelectButton(OptionsButton);
 }
 
 void UWWNSMainMenuWidget::HandleQuitClicked()
