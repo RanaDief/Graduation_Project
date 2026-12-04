@@ -6,6 +6,7 @@
 #include "WWNSMainMenuWidget.generated.h"
 
 class UButton;
+class UWWNSSettingsMenuWidget;
 
 /**
  * Logic for the start screen. The layout lives in the widget Blueprint
@@ -19,7 +20,8 @@ class UButton;
  * and keyboard look the same.
  *
  * Continue stays disabled until a save system exists (CanContinue).
- * Options calls OnOptionsRequested, for the options menu to hook into.
+ * Settings (OptionsButton) opens SettingsMenuClass over the key art and
+ * hides this menu until it closes. OnOptionsRequested is called as well.
  */
 UCLASS(Abstract)
 class WORDSWENEVERSAID_API UWWNSMainMenuWidget : public UUserWidget
@@ -43,6 +45,14 @@ public:
     /** Text colour of the selected button. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Main Menu|Style")
     FSlateColor SelectedLabelColor = FSlateColor(FLinearColor(0.86f, 0.70f, 0.50f));
+
+    /** Settings screen opened by the Options button. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Main Menu")
+    TSubclassOf<UWWNSSettingsMenuWidget> SettingsMenuClass;
+
+    /** Opens the settings screen and hides this menu until it closes. */
+    UFUNCTION(BlueprintCallable, Category = "Main Menu")
+    void OpenSettings();
 
     /** Whether Continue is enabled. False until saving exists. */
     UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category = "Main Menu")
@@ -114,6 +124,9 @@ private:
     UFUNCTION()
     void HandleQuitClicked();
 
+    UFUNCTION()
+    void HandleSettingsClosed();
+
     TArray<UButton*, TInlineAllocator<4>> GetButtons() const;
 
     /** Keep the highlight on the focused button; win focus back if it strayed. */
@@ -125,6 +138,9 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UButton> SelectedButton;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UWWNSSettingsMenuWidget> SettingsMenu;
 
     float FadeElapsed = 0.0f;
     bool bLeaving = false;

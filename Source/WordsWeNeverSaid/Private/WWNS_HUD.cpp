@@ -6,6 +6,7 @@
 #include "Engine/Font.h"
 #include "GameFramework/Pawn.h"
 #include "WWNSCarryComponent.h"
+#include "WWNSGameUserSettings.h"
 #include "WWNSInspectableComponent.h"
 #include "WWNSInspectionComponent.h"
 #include "WWNSInteractionComponent.h"
@@ -23,6 +24,14 @@ void AWWNS_HUD::DrawHUD()
     }
 
     const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+    const UWWNSGameUserSettings* Settings = UWWNSGameUserSettings::Get();
+    bDrawReticleSetting = !Settings || Settings->bShowReticle;
+    bDrawPromptSetting = !Settings || Settings->bShowInteractionPrompts;
+    bDrawHintSetting = !Settings || Settings->bShowInspectionHints;
+    if (Settings)
+    {
+        InteractKeyLabel = UWWNSGameUserSettings::GetBoundKey(GetOwningPlayerController()->GetLocalPlayer(), TEXT("Interact"), EKeys::E).GetDisplayName(false);
+    }
 
     const UWWNSInspectionComponent* Inspection = Pawn->FindComponentByClass<UWWNSInspectionComponent>();
     if (Inspection && Inspection->GetInspected())
@@ -52,6 +61,10 @@ void AWWNS_HUD::DrawHUD()
 
 void AWWNS_HUD::DrawReticle(const FVector2D& Centre, bool bActive)
 {
+    if (!bDrawReticleSetting)
+    {
+        return;
+    }
     // A dot at rest; a slightly larger, brighter square when something is in reach.
     const float Size = bActive ? 7.0f : 3.0f;
     const FLinearColor Color = bActive ? ActiveColor : ReticleColor;
@@ -60,6 +73,10 @@ void AWWNS_HUD::DrawReticle(const FVector2D& Centre, bool bActive)
 
 void AWWNS_HUD::DrawPrompt(const FVector2D& Centre, const FText& Text, const FLinearColor& Color)
 {
+    if (!bDrawPromptSetting)
+    {
+        return;
+    }
     if (Text.IsEmpty())
     {
         return;
@@ -90,6 +107,10 @@ void AWWNS_HUD::DrawInspection(const UWWNSInspectableComponent& Inspectable)
         }
     }
 
+    if (!bDrawHintSetting)
+    {
+        return;
+    }
     const FText Controls = LOCTEXT("InspectControls", "Mouse  turn     Wheel  zoom     E / Right mouse  put back");
     DrawTextCentred(Controls.ToString(), X, Canvas->ClipY - 40.0f, ReticleColor, 0.9f);
 }

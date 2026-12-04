@@ -101,6 +101,10 @@ public:
 protected:
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    /** Applies the player's field of view from the game settings. */
+    void ApplyUserSettings();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
