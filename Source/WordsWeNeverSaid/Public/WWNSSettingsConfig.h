@@ -6,6 +6,7 @@
 #include "WWNSSettingsConfig.generated.h"
 
 class UInputMappingContext;
+class UWWNSSubtitleWidget;
 class USoundClass;
 class USoundMix;
 
@@ -41,7 +42,7 @@ struct FWWNSKeyBindingEntry
 
 /**
  * Project-wide references the settings need: the sound classes the volume
- * sliders control and the keys the player can rebind.
+ * sliders control, the keys the player can rebind, and the subtitle widget.
  * Project Settings > Game > WWNS Settings (saved in DefaultGame.ini).
  */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "WWNS Settings"))
@@ -74,6 +75,10 @@ public:
     /** Keys listed in Settings > Controls, in order. */
     UPROPERTY(Config, EditAnywhere, Category = "Controls")
     TArray<FWWNSKeyBindingEntry> KeyBindings;
+
+    /** Widget that shows subtitles (WBP_Subtitles). Docs/UI/Subtitles.md */
+    UPROPERTY(Config, EditAnywhere, Category = "Subtitles")
+    TSoftClassPtr<UWWNSSubtitleWidget> SubtitleWidgetClass;
 
     virtual FName GetCategoryName() const override { return TEXT("Game"); }
 };

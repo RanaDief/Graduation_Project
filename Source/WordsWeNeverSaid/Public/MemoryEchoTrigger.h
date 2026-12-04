@@ -121,7 +121,10 @@ public:
     virtual void Interact_Implementation(AActor* InteractingActor) override;
     virtual FText GetInteractionPrompt_Implementation() const override;
 
-    /** Close the echo: removes the presentation this trigger created and ends the look. */
+    /**
+     * Close the echo: removes the presentation this trigger created, stops the
+     * memory's audio, VFX and subtitle, and ends the look.
+     */
     UFUNCTION(BlueprintCallable, Category = "Memory Echo")
     void DismissEcho();
 
@@ -150,6 +153,8 @@ private:
     void FinishPendingPlay();
     void EnsurePresentation();
     void TearDownPresentation();
+    /** Fades out the memory's audio and removes its VFX and subtitle. */
+    void StopEchoPresentation();
     void UpdateTickEnabled();
 
     /** Bound to the presentation component's OnMemoryPresentationClosed, when it has one. */
