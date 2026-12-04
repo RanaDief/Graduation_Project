@@ -1,0 +1,70 @@
+# Pushing a version tag (v0.2.0) builds the Shipping game on the self-hosted runner
+# and attaches it to a *draft* GitHub release. Nothing is public until someone
+# opens the draft on GitHub and presses Publish.
+# Docs: Docs/Tech/CI-CD.md
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the draft release
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    name: Shipping build and draft release
+    runs-on: [self-hosted, Linux, X64, unreal]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          clean: false
+
+      - name: Check the tag matches ProjectVersion
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(sed -n 's/^ProjectVersion=//p' Config/DefaultGame.ini | tr -d '\r')
+          if [[ "$TAG" != "$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ProjectVersion=$VERSION in Config/DefaultGame.ini. Bump ProjectVersion, commit, and tag that commit."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Clear the previous build's output and logs
+        run: rm -rf Packaged
+
+      - name: Build, cook and package (Shipping)
+        run: Scripts/BuildGame.sh Shipping
+
+      - name: Archive
+        run: |
+          NAME="WordsWeNeverSaid-$VERSION-Linux"
+          tar -C Packaged --transform "s|^Linux-Shipping|$NAME|" -czf "Packaged/$NAME.tar.gz" Linux-Shipping
+          echo "ARCHIVE=Packaged/$NAME.tar.gz" >> "$GITHUB_ENV"
+          du -h "Packaged/$NAME.tar.gz"
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          name: Words We Never Said ${{ github.ref_name }}
+          generate_release_notes: true
+          files: ${{ env.ARCHIVE }}
+          fail_on_unmatched_files: true
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-logs-${{ github.ref_name }}
+          path: |
+            Packaged/Logs/*.log
+            Packaged/Logs/UAT/*.txt
+          retention-days: 30
+          if-no-files-found: ignore

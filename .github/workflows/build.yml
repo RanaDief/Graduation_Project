@@ -1,0 +1,76 @@
+# Compiles, cooks and packages the game on the team's self-hosted Linux runner
+# (Unreal Engine installed in /opt/unreal-engine). A green build means the code
+# compiles in Development and Shipping and every cooked asset loads.
+# Docs: Docs/Tech/CI-CD.md
+name: Build
+
+on:
+  push:
+    branches: [main, Development]
+  pull_request:
+    branches: [main, Development]
+  workflow_dispatch:
+    inputs:
+      config:
+        description: Build configuration
+        type: choice
+        options: [Development, Shipping]
+        default: Development
+      upload:
+        description: Upload the packaged game (download it from the run page)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One build per branch; a newer push to a pull request replaces the running build.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    name: Package (Linux ${{ inputs.config || 'Development' }})
+    # Never run code from forks on the team's machine: only branches of this repository.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, unreal]
+    timeout-minutes: 120
+    env:
+      CONFIG: ${{ inputs.config || 'Development' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          # Keep the git-ignored Intermediate/, Binaries/ and DerivedDataCache/ between
+          # runs; wiping them makes every build a full rebuild and recook.
+          clean: false
+
+      - name: Clear the previous build's output and logs
+        run: rm -rf Packaged
+
+      - name: Compile Shipping code
+        run: Scripts/CI/compile_shipping.sh
+
+      - name: Build, cook and package
+        run: Scripts/BuildGame.sh "$CONFIG"
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-${{ github.run_number }}
+          path: |
+            Packaged/Logs/*.log
+            Packaged/Logs/UAT/*.txt
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload packaged game
+        if: github.event_name == 'workflow_dispatch' && inputs.upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: WordsWeNeverSaid-Linux-${{ env.CONFIG }}-${{ github.run_number }}
+          path: Packaged/Linux-${{ env.CONFIG }}
+          retention-days: 14
+          compression-level: 1 # the paks are already compressed
