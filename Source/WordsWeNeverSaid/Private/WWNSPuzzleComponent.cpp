@@ -5,6 +5,7 @@
 #include "MemoryEchoSubsystem.h"
 #include "MemoryTrackingSubsystem.h"
 #include "TimerManager.h"
+#include "WWNSEmotionalPressureSubsystem.h"
 #include "UObject/UObjectIterator.h"
 #include "WWNSCarryableComponent.h"
 #include "WWNSInspectableComponent.h"
@@ -57,7 +58,7 @@ void UWWNSPuzzleComponent::RestoreSavedState()
             }
         }
         FailedAttempts = Progress->FailedAttempts;
-        ReportedFailurePressure = Progress->ReportedFailurePressure;
+        ReportedFailurePressure = 0.0f;
         State = EWWNSPuzzleState::InProgress;
         UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s' restored in progress: %d/%d steps, %d failed attempts."),
             *PuzzleID.ToString(), CompletedSteps.Num(), RequiredSteps.Num(), FailedAttempts);
@@ -198,6 +199,13 @@ void UWWNSPuzzleComponent::Fail()
         *PuzzleID.ToString(), FailedAttempts, PressureDelta);
     // Feedback first, while the wrong state is still visible; then recover.
     OnPuzzleFailed.Broadcast(this, FailedAttempts, PressureDelta);
+    if (PressureDelta > 0.0f)
+    {
+        if (UWWNSEmotionalPressureSubsystem* Pressure = GetPressure())
+        {
+            Pressure->AddPressure(PressureDelta, PuzzleID);
+        }
+    }
 
     if (bResetStepsOnFailure && !IsSolved())
     {
@@ -226,6 +234,13 @@ void UWWNSPuzzleComponent::Solve()
         Tracking->MarkPuzzleCompleted(PuzzleID);
     }
     OnPuzzleSolved.Broadcast(this);
+    if (PressureReliefOnSolve > 0.0f)
+    {
+        if (UWWNSEmotionalPressureSubsystem* Pressure = GetPressure())
+        {
+            Pressure->ReducePressure(PressureReliefOnSolve, PuzzleID);
+        }
+    }
 
     if (SolvedMemory)
     {
@@ -307,4 +322,10 @@ UMemoryTrackingSubsystem* UWWNSPuzzleComponent::GetTracking() const
 {
     const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     return GameInstance ? GameInstance->GetSubsystem<UMemoryTrackingSubsystem>() : nullptr;
+}
+
+UWWNSEmotionalPressureSubsystem* UWWNSPuzzleComponent::GetPressure() const
+{
+    const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+    return GameInstance ? GameInstance->GetSubsystem<UWWNSEmotionalPressureSubsystem>() : nullptr;
 }

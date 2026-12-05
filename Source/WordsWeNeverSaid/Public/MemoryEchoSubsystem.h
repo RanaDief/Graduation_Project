@@ -27,7 +27,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
  * Owns the Memory Echo rules and plays a memory's presentation.
  *
  *   Trigger (or Blueprint) -> ActivateMemory -> OnMemoryActivated   (UI: BP_MemoryEchoPresentationComponent)
- *                                            -> OnMemoryPressureChange (pressure system, when it exists)
+ *                                            -> OnMemoryPressureChange (UWWNSEmotionalPressureSubsystem)
  *                                            -> EchoAudio, EchoVFX (played here), SubtitleText (UWWNSSubtitleSubsystem)
  *
  * Audio and VFX are soft references on the data asset; they are loaded in the
