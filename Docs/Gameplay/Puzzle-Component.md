@@ -46,7 +46,7 @@ Wrong answers never block progress (GDD §6, architecture §18): the puzzle reco
 - **Checkpoint recovery:** when a whole section fails (e.g. maximum pressure), call `ReturnToCheckpoint` on the save subsystem; see `Docs/Tech/Game-Framework.md`.
 
 Examples from the level docs:
-- Level 1 symbols ("the sequence resets"): ordered `RequiredSteps`, `bResetStepsOnFailure` on, symbols listen to `OnStepsReset`.
+- Level 1 symbols ("the sequence resets"): ordered `RequiredSteps`, `bResetStepsOnFailure` on, symbols listen to `OnStepsReset`. Built as `AWWNSSymbolSequencePuzzle`; see `Docs/Gameplay/Symbol-Door-Puzzle.md`.
 - Level 3 fragments ("the fragment separates and resets"): `bResetStepsOnFailure` off; on a wrong placement call `Fail()` and `ReturnToStart` on that fragment only.
 - Level 4 ("the room resets to the beginning of the argument"): `ResetPuzzle()`.
 

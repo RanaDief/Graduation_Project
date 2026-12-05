@@ -13,72 +13,14 @@
 #include "WWNSPressureSettings.h"
 #include "WWNSPressureTestListener.h"
 #include "WWNSPuzzleComponent.h"
+#include "WWNSTestGame.h"
 
 namespace
 {
     constexpr EAutomationTestFlags PressureTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
 
-    struct FPressureTestGame
-    {
-        UGameInstance* GameInstance = nullptr;
-        UWorld* World = nullptr;
-        UWWNSEmotionalPressureSubsystem* Pressure = nullptr;
-        UWWNSPressureTestListener* Listener = nullptr;
-
-        FPressureTestGame()
-        {
-            GameInstance = NewObject<UGameInstance>(GEngine);
-            GameInstance->AddToRoot();
-            GameInstance->InitializeStandalone();
-            World = GameInstance->GetWorld();
-            Pressure = GameInstance->GetSubsystem<UWWNSEmotionalPressureSubsystem>();
-            Listener = NewObject<UWWNSPressureTestListener>();
-            Listener->AddToRoot();
-            if (Pressure)
-            {
-                Listener->Listen(Pressure);
-            }
-        }
-
-        ~FPressureTestGame()
-        {
-            Listener->RemoveFromRoot();
-            GameInstance->Shutdown();
-            if (World)
-            {
-                GEngine->DestroyWorldContext(World);
-                World->DestroyWorld(false);
-            }
-            GameInstance->RemoveFromRoot();
-        }
-    };
-
-    struct FScopedPressureSettings
-    {
-        UWWNSPressureSettings* Settings = GetMutableDefault<UWWNSPressureSettings>();
-        bool bReturnToCheckpoint = Settings->bReturnToCheckpointAtMaximum;
-        float FadeSeconds = Settings->CollapseFadeSeconds;
-        float Medium = Settings->MediumThreshold;
-        float High = Settings->HighThreshold;
-
-        FScopedPressureSettings(bool bInReturnToCheckpoint)
-        {
-            Settings->bReturnToCheckpointAtMaximum = bInReturnToCheckpoint;
-            Settings->CollapseFadeSeconds = 0.0f;
-            Settings->MediumThreshold = 40.0f;
-            Settings->HighThreshold = 70.0f;
-        }
-
-        ~FScopedPressureSettings()
-        {
-            Settings->bReturnToCheckpointAtMaximum = bReturnToCheckpoint;
-            Settings->CollapseFadeSeconds = FadeSeconds;
-            Settings->MediumThreshold = Medium;
-            Settings->HighThreshold = High;
-        }
-    };
-
     using EStage = EWWNSPressureStage;
+    using namespace WWNSTests;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWWNSPressureStagesTest, "WordsWeNeverSaid.Pressure.StagesAndEvents", PressureTestFlags)
