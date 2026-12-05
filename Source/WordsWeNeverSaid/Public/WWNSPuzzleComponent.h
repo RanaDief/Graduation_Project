@@ -1,0 +1,196 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "WWNSPuzzleComponent.generated.h"
+
+class UMemoryEchoDataAsset;
+class UWWNSPuzzleComponent;
+
+/** GDD §12.2: puzzle state is explicit. A failure is an event, not a state: wrong answers stay recoverable. */
+UENUM(BlueprintType)
+enum class EWWNSPuzzleState : uint8
+{
+    Unsolved,
+    InProgress,
+    Solved
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(
+    FOnPuzzleStateChanged,
+    UWWNSPuzzleComponent*, Puzzle,
+    EWWNSPuzzleState, NewState,
+    EWWNSPuzzleState, OldState);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
+    FOnPuzzleStepCompleted,
+    UWWNSPuzzleComponent*, Puzzle,
+    FName, StepID);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+    FOnPuzzleSolved,
+    UWWNSPuzzleComponent*, Puzzle);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(
+    FOnPuzzleFailed,
+    UWWNSPuzzleComponent*, Puzzle,
+    int32, FailedAttempts,
+    float, PressureDelta);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
+    FOnPuzzleHintRequested,
+    UWWNSPuzzleComponent*, Puzzle,
+    int32, FailedAttempts);
+
+/**
+ * Reusable puzzle state and result events. Docs/Gameplay/Puzzle-Component.md.
+ *
+ * Add it to the actor that owns a puzzle (or subclass it in Blueprint) and
+ * drive it with CompleteStep, Fail and Solve. It only tracks state and
+ * broadcasts results; what a result does (memories, doors, distortion,
+ * pressure) is up to whoever listens.
+ *
+ *   CompleteStep(ID) -> OnStepCompleted -> (all RequiredSteps done) -> Solve
+ *   Fail()           -> OnPuzzleFailed(attempts, pressure delta) -> OnHintRequested
+ *   Solve()          -> OnPuzzleSolved -> SolvedMemory (Memory Echo subsystem)
+ *   Every state change also fires OnStateChanged.
+ */
+UCLASS(Blueprintable, ClassGroup = (WWNS), meta = (BlueprintSpawnableComponent))
+class WORDSWENEVERSAID_API UWWNSPuzzleComponent : public UActorComponent
+{
+    GENERATED_BODY()
+
+public:
+
+    UWWNSPuzzleComponent();
+
+    // --- Setup -------------------------------------------------------------
+
+    /** Identifies this puzzle to story, progression and save systems, e.g. "L1_HospitalClues". */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    FName PuzzleID;
+
+    /**
+     * Steps that solve the puzzle, e.g. clue IDs or placement slots. Leave
+     * empty for puzzles that decide on their own when to call Solve (such as
+     * a sentence checked on submit).
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    TArray<FName> RequiredSteps;
+
+    /** Steps must be completed in the listed order; a step out of order counts as a failure. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    bool bStepsMustBeInOrder = false;
+
+    /** Solve automatically once every required step is complete. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    bool bSolveWhenAllStepsComplete = true;
+
+    /**
+     * Complete a step whenever the player first inspects an object whose
+     * Inspectable ClueID matches it. Covers inspectables already in the level
+     * when play begins.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    bool bCompleteStepsFromInspectedClues = true;
+
+    // --- Failure -----------------------------------------------------------
+
+    /** Forget completed steps when the puzzle fails. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure")
+    bool bResetStepsOnFailure = true;
+
+    /** Pressure reported with each failure, for the emotional pressure system. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure", meta = (ClampMin = "0.0"))
+    float PressurePerFailure = 0.0f;
+
+    /** Total pressure this puzzle may report across all failures. 0 = no cap. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure", meta = (ClampMin = "0.0"))
+    float MaxFailurePressure = 0.0f;
+
+    /** Fire OnHintRequested on this failure and every one after it. 0 = never. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure", meta = (ClampMin = "0"))
+    int32 FailuresBeforeHint = 0;
+
+    // --- Results -----------------------------------------------------------
+
+    /** Optional memory to activate, from the owner's location, when the puzzle is solved. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Result")
+    TObjectPtr<UMemoryEchoDataAsset> SolvedMemory;
+
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleStateChanged OnStateChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleStepCompleted OnStepCompleted;
+
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleSolved OnPuzzleSolved;
+
+    /** A wrong answer. PressureDelta is already capped by MaxFailurePressure. */
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleFailed OnPuzzleFailed;
+
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleHintRequested OnHintRequested;
+
+    // --- Actions -----------------------------------------------------------
+
+    /** Unsolved -> InProgress. Completing a step or failing also starts the puzzle. */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    void StartPuzzle();
+
+    /** Returns true if the step was accepted (new, required, and in order when that matters). */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    bool CompleteStep(FName StepID);
+
+    /** Report a wrong answer. Ignored once solved. */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    void Fail();
+
+    /** Mark the puzzle solved. Ignored if it already is. */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    void Solve();
+
+    /** Back to Unsolved with no steps, failures or reported pressure, e.g. for a checkpoint. */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    void ResetPuzzle();
+
+    // --- Queries -----------------------------------------------------------
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    EWWNSPuzzleState GetState() const { return State; }
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    bool IsSolved() const { return State == EWWNSPuzzleState::Solved; }
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    bool IsStepComplete(FName StepID) const { return CompletedSteps.Contains(StepID); }
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    const TArray<FName>& GetCompletedSteps() const { return CompletedSteps; }
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    int32 GetFailedAttempts() const { return FailedAttempts; }
+
+    /** Completed required steps / required steps, 0..1. 1 when solved. */
+    UFUNCTION(BlueprintPure, Category = "Puzzle")
+    float GetProgress() const;
+
+protected:
+
+    virtual void BeginPlay() override;
+
+private:
+
+    void SetState(EWWNSPuzzleState NewState);
+    void BindInspectedClues();
+
+    UFUNCTION()
+    void HandleClueInspected(AActor* InspectedActor, FName ClueID);
+
+    EWWNSPuzzleState State = EWWNSPuzzleState::Unsolved;
+    TArray<FName> CompletedSteps;
+    int32 FailedAttempts = 0;
+    float ReportedFailurePressure = 0.0f;
+};
