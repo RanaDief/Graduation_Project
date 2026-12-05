@@ -50,6 +50,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Save")
     void ContinueGame();
 
+    /**
+     * Recovery when a section fails, e.g. at maximum pressure (Emotional-
+     * Pressure.md): reload the last save and reopen its level, so the player
+     * retries from the checkpoint with what was saved there kept. With no save
+     * yet, restart the current level: solved puzzles and memories stay, started
+     * puzzles start over.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Save")
+    void ReturnToCheckpoint();
+
     /** Clear progress for a new game. The save file stays until the next save overwrites it. */
     UFUNCTION(BlueprintCallable, Category = "Save")
     void StartNewGame();
@@ -78,6 +88,7 @@ private:
     bool bShutDown = false;
     bool bSaving = false;
     bool bSaveQueued = false;
+    bool bReturnAfterSave = false;
     bool bLoading = false;
     bool bOpenLevelAfterLoad = false;
 };

@@ -47,6 +47,43 @@ void UWWNSCarryableComponent::BeginPlay()
             Target->SetOccupant(this);
         }
     }
+
+    StartTransform = RestTransform;
+    StartTarget = RestTarget;
+}
+
+bool UWWNSCarryableComponent::ReturnToStart()
+{
+    if (bIsCarried)
+    {
+        if (UWWNSCarryComponent* Holder = Carrier.Get())
+        {
+            Holder->PutBack();
+        }
+        if (bIsCarried)
+        {
+            return false;
+        }
+    }
+
+    AActor* Owner = GetOwner();
+    UWWNSPlacementTargetComponent* Current = RestTarget.Get();
+    UWWNSPlacementTargetComponent* Start = StartTarget.Get();
+    if (Current && Current != Start && Current->GetOccupant() == Owner)
+    {
+        Current->ClearOccupant();
+    }
+
+    Owner->SetActorTransform(StartTransform, false, nullptr, ETeleportType::ResetPhysics);
+    RestTransform = StartTransform;
+    RestTarget = Start;
+    if (Start && Start->GetOccupant() != Owner)
+    {
+        Start->SetOccupant(this);
+    }
+
+    UE_LOG(LogWWNSInteraction, Log, TEXT("%s returned to its start"), *Owner->GetName());
+    return true;
 }
 
 bool UWWNSCarryableComponent::CanInteract_Implementation(AActor* InteractingActor) const

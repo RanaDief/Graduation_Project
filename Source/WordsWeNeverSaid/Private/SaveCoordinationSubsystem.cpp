@@ -19,6 +19,7 @@ void USaveCoordinationSubsystem::Deinitialize()
 {
     bShutDown = true;
     bSaveQueued = false;
+    bReturnAfterSave = false;
     bOpenLevelAfterLoad = false;
     Super::Deinitialize();
 }
@@ -78,6 +79,11 @@ void USaveCoordinationSubsystem::HandleSaveFinished(const FString& Slot, int32 I
         bSaveQueued = false;
         SaveGame();
     }
+    else if (bReturnAfterSave)
+    {
+        bReturnAfterSave = false;
+        ReturnToCheckpoint();
+    }
 }
 
 void USaveCoordinationSubsystem::LoadGame()
@@ -103,6 +109,41 @@ void USaveCoordinationSubsystem::ContinueGame()
         bOpenLevelAfterLoad = true;
         LoadGame();
     }
+}
+
+void USaveCoordinationSubsystem::ReturnToCheckpoint()
+{
+    if (bShutDown)
+    {
+        return;
+    }
+    if (bLoading)
+    {
+        return; // already on the way back
+    }
+    if (DoesSaveExist())
+    {
+        if (bSaving)
+        {
+            // Load once the checkpoint being written is on disk.
+            bReturnAfterSave = true;
+            return;
+        }
+        UE_LOG(LogWWNSSave, Log, TEXT("Returning to the last checkpoint."));
+        ContinueGame();
+        return;
+    }
+
+    UStoryProgressionSubsystem* Story = GetStory();
+    UMemoryTrackingSubsystem* Tracking = GetTracking();
+    if (!Story || !Tracking || Story->GetCurrentLevel().IsNone())
+    {
+        UE_LOG(LogWWNSSave, Warning, TEXT("Return to checkpoint: no save and no current level."));
+        return;
+    }
+    UE_LOG(LogWWNSSave, Log, TEXT("No checkpoint saved yet: restarting %s."), *Story->GetCurrentLevel().ToString());
+    Tracking->ClearAllPuzzleProgress();
+    UGameplayStatics::OpenLevel(GetGameInstance(), Story->GetCurrentLevel());
 }
 
 void USaveCoordinationSubsystem::HandleLoadFinished(const FString& Slot, int32 InUserIndex, USaveGame* Loaded)

@@ -14,7 +14,7 @@ Add **WWNS Puzzle Component** to the actor that owns the puzzle, or make a Bluep
 
 ## State
 
-`Unsolved` → `InProgress` (first step, failure or `StartPuzzle`) → `Solved`. Failure is an event, not a state: wrong answers stay recoverable (GDD §12.2). `ResetPuzzle` returns to `Unsolved`, e.g. for a checkpoint.
+`Unsolved` → `InProgress` (first step, failure or `StartPuzzle`) → `Solved`. Failure is an event, not a state: wrong answers stay recoverable (GDD §12.2). `ResetPuzzle` returns to `Unsolved`.
 
 ## Events
 
@@ -23,10 +23,32 @@ Add **WWNS Puzzle Component** to the actor that owns the puzzle, or make a Bluep
 | `OnStateChanged(Puzzle, New, Old)` | Every state change. |
 | `OnStepCompleted(Puzzle, StepID)` | A required step is accepted. |
 | `OnPuzzleSolved(Puzzle)` | Solved. Also activates `SolvedMemory` through the Memory Echo subsystem if set. |
-| `OnPuzzleFailed(Puzzle, FailedAttempts, PressureDelta)` | `Fail()` or an out-of-order step. Completed steps reset if `bResetStepsOnFailure`. |
+| `OnPuzzleFailed(Puzzle, FailedAttempts, PressureDelta)` | `Fail()` or an out-of-order step. Completed steps reset afterwards if `bResetStepsOnFailure`. |
+| `OnStepsReset(Puzzle)` | Steps cleared by a failure, `ResetSteps` or `ResetPuzzle`; `Pieces` are back at their start. |
 | `OnHintRequested(Puzzle, FailedAttempts)` | Each failure from `FailuresBeforeHint` on (0 = never). |
 
 `PressureDelta` is `PressurePerFailure`, capped so the total stays under `MaxFailurePressure` (0 = no cap). The sentence policy (architecture §18) is 5 per failure, 15 cap, hint after 3. Nothing applies pressure yet: the pressure system binds to `OnPuzzleFailed` when it exists, as it will to `OnMemoryPressureChange`.
+
+## Reset and recovery
+
+Wrong answers never block progress (GDD §6, architecture §18): the puzzle recovers and the player tries again.
+
+| Call | Steps | Failures, hint count, pressure | State | Pieces |
+| --- | --- | --- | --- | --- |
+| `Fail()` with `bResetStepsOnFailure` (default) | cleared | kept, +1 | `InProgress` | back to start |
+| `Fail()` without it | kept | kept, +1 | `InProgress` | unchanged; return the wrong one with `ReturnToStart` |
+| `ResetSteps()` | cleared | kept | unchanged (ignored once solved) | back to start |
+| `ResetPuzzle()` | cleared | cleared, saved solve forgotten | `Unsolved` | back to start |
+
+- **Order on failure:** `OnPuzzleFailed` fires first, while the wrong state is still visible (flicker, distorted sound, pressure); then the steps reset (`OnStepsReset`); then `OnHintRequested`.
+- **`OnStepsReset`:** put step visuals (lit symbols, opened drawers) back to their unsolved look.
+- **`Pieces`:** carryable actors that belong to the puzzle. On every steps reset each goes back to where it was when play began (its `StartingTargetActor` if set), taken out of the player's hands first if needed. A carryable on its own can do the same with `ReturnToStart`.
+- **Checkpoint recovery:** when a whole section fails (e.g. maximum pressure), call `ReturnToCheckpoint` on the save subsystem; see `Docs/Tech/Game-Framework.md`.
+
+Examples from the level docs:
+- Level 1 symbols ("the sequence resets"): ordered `RequiredSteps`, `bResetStepsOnFailure` on, symbols listen to `OnStepsReset`.
+- Level 3 fragments ("the fragment separates and resets"): `bResetStepsOnFailure` off; on a wrong placement call `Fail()` and `ReturnToStart` on that fragment only.
+- Level 4 ("the room resets to the beginning of the argument"): `ResetPuzzle()`.
 
 ## Saving
 

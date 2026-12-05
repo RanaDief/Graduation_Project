@@ -31,6 +31,7 @@ Leave `NextLevel` empty for the final level: progress is saved and nothing opens
 
 - **Checkpoint:** call `SaveGame` on the save subsystem. Saves made while one is writing are queued.
 - **Continue (main menu):** enabled when a save exists. It loads the save, restores progress and opens the saved level. If the save cannot be read, the menu comes back with Continue disabled.
+- **Return to checkpoint:** `ReturnToCheckpoint` reloads the last save and reopens its level, for when a section fails (maximum pressure, Emotional-Pressure.md). If a save is being written it waits for it. With no save yet it restarts the current level, keeping solved puzzles and memories and dropping started puzzles' progress. Nothing calls it yet: the pressure system will.
 - **New Game (main menu):** clears progress in memory. The old save file is overwritten at the next save.
 - After a load, memories already discovered do not play again, solved puzzles start solved, and started puzzles keep their steps and failures (`Docs/Gameplay/Puzzle-Component.md`).
 

@@ -37,6 +37,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(
     int32, FailedAttempts,
     float, PressureDelta);
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+    FOnPuzzleStepsReset,
+    UWWNSPuzzleComponent*, Puzzle);
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     FOnPuzzleHintRequested,
     UWWNSPuzzleComponent*, Puzzle,
@@ -51,7 +55,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
  * pressure) is up to whoever listens.
  *
  *   CompleteStep(ID) -> OnStepCompleted -> (all RequiredSteps done) -> Solve
- *   Fail()           -> OnPuzzleFailed(attempts, pressure delta) -> OnHintRequested
+ *   Fail()           -> OnPuzzleFailed(attempts, pressure delta)
+ *                    -> (bResetStepsOnFailure) ResetSteps -> OnHintRequested
+ *   ResetSteps()     -> steps cleared, Pieces back to their start -> OnStepsReset
+ *   ResetPuzzle()    -> ResetSteps + failures cleared -> Unsolved
  *   Solve()          -> OnPuzzleSolved -> SolvedMemory (Memory Echo subsystem)
  *   Every state change also fires OnStateChanged.
  *
@@ -110,9 +117,21 @@ public:
 
     // --- Failure -----------------------------------------------------------
 
-    /** Forget completed steps when the puzzle fails. */
+    /**
+     * Recovery from a wrong answer: the sequence starts over (ResetSteps), so
+     * the player can try again. Turn off to keep correct steps and recover
+     * only the wrong piece, e.g. by calling ReturnToStart on it.
+     */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure")
     bool bResetStepsOnFailure = true;
+
+    /**
+     * Carryable objects that belong to this puzzle. Whenever its steps reset
+     * they go back to where they started, out of the player's hands if need
+     * be, so no piece is left stuck in a wrong place.
+     */
+    UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Puzzle|Failure")
+    TArray<TObjectPtr<AActor>> Pieces;
 
     /** Pressure reported with each failure, for the emotional pressure system. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure", meta = (ClampMin = "0.0"))
@@ -157,6 +176,14 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
     FOnPuzzleHintRequested OnHintRequested;
 
+    /**
+     * Completed steps were cleared (after a failure, ResetSteps or
+     * ResetPuzzle) and Pieces are back at their start. Put step visuals, such
+     * as lit symbols, back to their unsolved look here.
+     */
+    UPROPERTY(BlueprintAssignable, Category = "Puzzle|Events")
+    FOnPuzzleStepsReset OnStepsReset;
+
     // --- Actions -----------------------------------------------------------
 
     /** Unsolved -> InProgress. Completing a step or failing also starts the puzzle. */
@@ -175,7 +202,18 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Puzzle")
     void Solve();
 
-    /** Back to Unsolved with no steps, failures or reported pressure. Also forgets a saved solve. */
+    /**
+     * Start the sequence over without counting a failure: clears completed
+     * steps and returns Pieces. Failures (and so hints) are kept. Ignored once
+     * solved.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Puzzle")
+    void ResetSteps();
+
+    /**
+     * Back to Unsolved as if never touched: ResetSteps, plus failures and
+     * reported pressure cleared. Also forgets a saved solve.
+     */
     UFUNCTION(BlueprintCallable, Category = "Puzzle")
     void ResetPuzzle();
 
@@ -213,6 +251,9 @@ private:
 
     /** Keep the tracking subsystem's copy of this puzzle's progress current. */
     void RecordProgress() const;
+
+    /** Clear steps, return Pieces, fire OnStepsReset. */
+    void ClearSteps();
     class UMemoryTrackingSubsystem* GetTracking() const;
     void BindInspectedClues();
 

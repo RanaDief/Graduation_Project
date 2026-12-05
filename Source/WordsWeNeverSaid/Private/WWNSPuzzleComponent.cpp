@@ -6,6 +6,7 @@
 #include "MemoryTrackingSubsystem.h"
 #include "TimerManager.h"
 #include "UObject/UObjectIterator.h"
+#include "WWNSCarryableComponent.h"
 #include "WWNSInspectableComponent.h"
 #include "WWNSLog.h"
 
@@ -191,16 +192,18 @@ void UWWNSPuzzleComponent::Fail()
         PressureDelta = FMath::Clamp(MaxFailurePressure - ReportedFailurePressure, 0.0f, PressureDelta);
     }
     ReportedFailurePressure += PressureDelta;
-
-    if (bResetStepsOnFailure)
-    {
-        CompletedSteps.Reset();
-    }
     RecordProgress();
 
     UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s': failed attempt %d (pressure +%.1f)."),
         *PuzzleID.ToString(), FailedAttempts, PressureDelta);
+    // Feedback first, while the wrong state is still visible; then recover.
     OnPuzzleFailed.Broadcast(this, FailedAttempts, PressureDelta);
+
+    if (bResetStepsOnFailure && !IsSolved())
+    {
+        ClearSteps();
+        RecordProgress();
+    }
 
     if (FailuresBeforeHint > 0 && FailedAttempts >= FailuresBeforeHint && !IsSolved())
     {
@@ -234,6 +237,30 @@ void UWWNSPuzzleComponent::Solve()
     }
 }
 
+void UWWNSPuzzleComponent::ClearSteps()
+{
+    CompletedSteps.Reset();
+    for (AActor* Piece : Pieces)
+    {
+        if (UWWNSCarryableComponent* Carryable = Piece ? Piece->FindComponentByClass<UWWNSCarryableComponent>() : nullptr)
+        {
+            Carryable->ReturnToStart();
+        }
+    }
+    UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s': steps reset."), *PuzzleID.ToString());
+    OnStepsReset.Broadcast(this);
+}
+
+void UWWNSPuzzleComponent::ResetSteps()
+{
+    if (IsSolved())
+    {
+        return;
+    }
+    ClearSteps();
+    RecordProgress();
+}
+
 void UWWNSPuzzleComponent::ResetPuzzle()
 {
     if (UMemoryTrackingSubsystem* Tracking = GetTracking())
@@ -241,10 +268,10 @@ void UWWNSPuzzleComponent::ResetPuzzle()
         Tracking->ClearPuzzleCompleted(PuzzleID);
         Tracking->ClearPuzzleProgress(PuzzleID);
     }
-    CompletedSteps.Reset();
     FailedAttempts = 0;
     ReportedFailurePressure = 0.0f;
     SetState(EWWNSPuzzleState::Unsolved);
+    ClearSteps();
 }
 
 float UWWNSPuzzleComponent::GetProgress() const

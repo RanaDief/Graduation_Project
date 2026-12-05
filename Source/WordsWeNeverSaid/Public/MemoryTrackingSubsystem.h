@@ -51,6 +51,7 @@ public:
     /** Where an unsolved puzzle has got to. UWWNSPuzzleComponent keeps this up to date. */
     void SetPuzzleProgress(FName PuzzleID, const FWWNSPuzzleProgress& Progress);
     void ClearPuzzleProgress(FName PuzzleID) { PuzzleProgress.Remove(PuzzleID); }
+    void ClearAllPuzzleProgress() { PuzzleProgress.Reset(); }
     const FWWNSPuzzleProgress* FindPuzzleProgress(FName PuzzleID) const { return PuzzleProgress.Find(PuzzleID); }
 
     /** Forget everything, for a new game. Discovered memories can play again. */

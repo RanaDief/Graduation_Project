@@ -5,6 +5,7 @@
 #include "WWNSInteractable.h"
 #include "WWNSCarryableComponent.generated.h"
 
+class UWWNSCarryComponent;
 class UWWNSPlacementTargetComponent;
 
 /**
@@ -53,6 +54,15 @@ public:
     UFUNCTION(BlueprintPure, Category = "Carry")
     bool IsCarried() const { return bIsCarried; }
 
+    /**
+     * Put the object back where it was when play began (on StartingTargetActor
+     * if set), taking it out of the player's hands first if needed. Puzzles
+     * use it to recover pieces when they reset.
+     * @return false if it could not be released.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Carry")
+    bool ReturnToStart();
+
     /** The target the object rests on, or null when it rests where it started. */
     UFUNCTION(BlueprintPure, Category = "Carry")
     UWWNSPlacementTargetComponent* GetRestTarget() const { return RestTarget.Get(); }
@@ -72,5 +82,11 @@ private:
 
     FTransform RestTransform;
     TWeakObjectPtr<UWWNSPlacementTargetComponent> RestTarget;
+
+    FTransform StartTransform;
+    TWeakObjectPtr<UWWNSPlacementTargetComponent> StartTarget;
+
+    /** The carry component holding the object, while carried. */
+    TWeakObjectPtr<UWWNSCarryComponent> Carrier;
     bool bIsCarried = false;
 };

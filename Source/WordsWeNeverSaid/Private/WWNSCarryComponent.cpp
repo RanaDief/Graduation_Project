@@ -76,6 +76,7 @@ bool UWWNSCarryComponent::PickUp(UWWNSCarryableComponent* Item)
 
     Carried = Item;
     Item->bIsCarried = true;
+    Item->Carrier = this;
     AimedTarget.Reset();
 
     UE_LOG(LogWWNSInteraction, Log, TEXT("Picked up %s"), *ItemActor->GetName());
@@ -149,6 +150,17 @@ void UWWNSCarryComponent::PlaceOrReturn()
     }
 
     // Not aiming at a spot: back to where it last rested, never lost.
+    PutBack();
+}
+
+void UWWNSCarryComponent::PutBack()
+{
+    UWWNSCarryableComponent* Item = Carried.Get();
+    if (!Item)
+    {
+        return;
+    }
+    AActor* ItemActor = Item->GetOwner();
     Release(Item->RestTransform);
     if (UWWNSPlacementTargetComponent* Home = Item->RestTarget.Get())
     {
@@ -183,6 +195,7 @@ void UWWNSCarryComponent::Release(const FTransform& RestTransform)
     Saved.Reset();
 
     Item->bIsCarried = false;
+    Item->Carrier.Reset();
     Carried.Reset();
     AimedTarget.Reset();
 
