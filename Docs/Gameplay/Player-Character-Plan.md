@@ -178,7 +178,24 @@ Steps 1–7 complete the Level 1 prototype loop. Step 8 is needed from Level 2 o
 
 Generic use (light switch, drawer, door): add a **WWNS Interactable** component (`UWWNSInteractableComponent`) to the actor, set **Prompt**, and handle **On Interacted** in the actor's Blueprint. Options: **Enabled**, **Single Use**; events **On Focus Gained** / **On Focus Lost**; `SetEnabled`, `GetUseCount`. Tested in PIE: focus, prompt, events, single use, re-enable.
 
-How to set up a Level 1 clue: add a **WWNS Inspectable** component to the object's actor and set **Clue ID** (`FamilyPhoto`, `FrozenClock` or `Bracelet`), **Display Name** and **Description**. The object needs a visible static mesh. Add `BP_Level1PuzzleComponent` to one actor in the level and set its `PositiveMemoryData`.
+How to set up a Level 1 clue: add a **WWNS Inspectable** component to the object's actor and set **Clue ID** (`FamilyPhoto`, `FrozenClock` or `Bracelet`), **Display Name** and **Description**. The object needs a visible static mesh, all on that one actor (inspection copies only the owner's meshes). Add `BP_Level1PuzzleComponent` to one actor in the level; its `PositiveMemoryData` defaults to `DA_Level1_PositiveMemory`.
+
+### Level 1 clue discovery and positive memory (done, `L_Development`)
+
+| Subtask | How |
+| --- | --- |
+| Discovery flags for photo, clock, bracelet | `bFamilyPhotoInspected` / `bFrozenClockInspected` / `bBraceletInspected` on `BP_Level1PuzzleComponent`, placed on `Level1_ClueController`. |
+| Update on successful inspection | First finished inspection of an inspectable → `OnObjectInspected` → `HandleObjectInspected` → `RegisterClueInspection`. Clues: `Clue_FamilyPhoto`, `Clue_FrozenClock` (clock face, pin and hands gathered on one actor), `Clue_Bracelet_PLACEHOLDER`. |
+| Positive memory when all three are found | `CheckAllCluesInspected` → `TriggerPositiveMemory` → `UMemoryEchoSubsystem::ActivateMemory(DA_Level1_PositiveMemory)`. Fixed: its AND node had a fourth, unconnected input (false), so the memory never played. |
+| No repeated playback | `bMemoryTriggered`; the memory subsystem plays a MemoryID once; after a load, `UMemoryTrackingSubsystem` restores it as played. |
+
+Tested in PIE (inspection driven from Python): photo → clock → bracelet plays the memory once, only after the third; inspecting again does not replay it.
+
+**Placeholders to replace:**
+- `Clue_Bracelet_PLACEHOLDER`: an engine cylinder on the floor beside the bed. No bracelet mesh exists yet; swap the mesh (keep the Inspectable component and its Clue ID).
+- Display names and descriptions of the three clues are marked `[Placeholder]`.
+- `DA_Level1_FamilyPhotoEcho`: placeholder memory for `MemoryEchoTrigger_FamilyPhoto`. The trigger used to play `DA_Level1_PositiveMemory` directly, which used up the three-clue memory early. Give it the real photo memory (Level-01-Hospital.md, Interaction 2) or remove the trigger.
+- `DA_Level1_PositiveMemory` has no audio, VFX or subtitle yet.
 
 Inspection view (decision 3): neither option in section 7. The object is hidden and a copy of its meshes is held in front of the camera with first-person rendering, so it keeps the room's lighting and cannot clip into walls. Camera `FirstPersonScale` is 0.5; the hold distance is kept clear of the near clip plane.
 
