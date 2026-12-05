@@ -16,7 +16,7 @@ struct FWWNSPuzzleProgress
     UPROPERTY(BlueprintReadOnly, Category = "Puzzle")
     int32 FailedAttempts = 0;
 
-    /** Pressure already reported, so MaxFailurePressure still caps the total. */
+    /** Pressure reported up to the save. Not restored: pressure and the cap start again at each level start. */
     UPROPERTY(BlueprintReadOnly, Category = "Puzzle")
     float ReportedFailurePressure = 0.0f;
 };

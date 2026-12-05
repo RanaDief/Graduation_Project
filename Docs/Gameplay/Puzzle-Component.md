@@ -27,7 +27,7 @@ Add **WWNS Puzzle Component** to the actor that owns the puzzle, or make a Bluep
 | `OnStepsReset(Puzzle)` | Steps cleared by a failure, `ResetSteps` or `ResetPuzzle`; `Pieces` are back at their start. |
 | `OnHintRequested(Puzzle, FailedAttempts)` | Each failure from `FailuresBeforeHint` on (0 = never). |
 
-`PressureDelta` is `PressurePerFailure`, capped so the total stays under `MaxFailurePressure` (0 = no cap). The sentence policy (architecture §18) is 5 per failure, 15 cap, hint after 3. Nothing applies pressure yet: the pressure system binds to `OnPuzzleFailed` when it exists, as it will to `OnMemoryPressureChange`.
+`PressureDelta` is `PressurePerFailure`, capped so the total stays under `MaxFailurePressure` (0 = no cap). The sentence policy (architecture §18) is 5 per failure, 15 cap, hint after 3. Each failure adds its `PressureDelta` to the emotional pressure system, and solving removes `PressureReliefOnSolve` (0 = none; for the puzzles that should calm the player). See `Docs/Tech/Emotional-Pressure-System.md`.
 
 ## Reset and recovery
 
@@ -54,7 +54,7 @@ Examples from the level docs:
 
 A solved puzzle is recorded in `UMemoryTrackingSubsystem` by `PuzzleID` (so IDs must be unique across the game) and saved with the rest of progress. After a load it starts `Solved`: `IsSolved` is true from BeginPlay and `OnStateChanged` fires on the next tick, so bind to it to show the solved look. `OnPuzzleSolved` and `SolvedMemory` do not run again.
 
-An unsolved puzzle the player has started is saved too (`bSaveProgress`, on by default): completed steps, failed attempts and the pressure already reported (so `MaxFailurePressure` still caps the total). After a load it starts `InProgress` with those restored; `OnStateChanged` fires on the next tick. `OnStepCompleted` does not fire again for restored steps, so show them done with `IsStepComplete`. Turn `bSaveProgress` off when the steps depend on world state that is not saved, such as objects the player placed: the steps would come back without the objects in place. See `Docs/Tech/Game-Framework.md`.
+An unsolved puzzle the player has started is saved too (`bSaveProgress`, on by default): completed steps and failed attempts. After a load it starts `InProgress` with those restored. The pressure it had reported is not restored: pressure starts at 0 on every level start, so `MaxFailurePressure` caps what the puzzle adds from then on; `OnStateChanged` fires on the next tick. `OnStepCompleted` does not fire again for restored steps, so show them done with `IsStepComplete`. Turn `bSaveProgress` off when the steps depend on world state that is not saved, such as objects the player placed: the steps would come back without the objects in place. See `Docs/Tech/Game-Framework.md`.
 
 ## Not covered yet
 

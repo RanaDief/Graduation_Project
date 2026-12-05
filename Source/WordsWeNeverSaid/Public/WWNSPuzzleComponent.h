@@ -156,6 +156,9 @@ public:
 
     // --- Results -----------------------------------------------------------
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Result", meta = (ClampMin = "0.0"))
+    float PressureReliefOnSolve = 0.0f;
+
     /** Optional memory to activate, from the owner's location, when the puzzle is solved. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Result")
     TObjectPtr<UMemoryEchoDataAsset> SolvedMemory;
@@ -255,6 +258,7 @@ private:
     /** Clear steps, return Pieces, fire OnStepsReset. */
     void ClearSteps();
     class UMemoryTrackingSubsystem* GetTracking() const;
+    class UWWNSEmotionalPressureSubsystem* GetPressure() const;
     void BindInspectedClues();
 
     UFUNCTION()
