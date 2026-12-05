@@ -1,0 +1,188 @@
+#include "WWNSPuzzleComponent.h"
+
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "MemoryEchoSubsystem.h"
+#include "UObject/UObjectIterator.h"
+#include "WWNSInspectableComponent.h"
+#include "WWNSLog.h"
+
+UWWNSPuzzleComponent::UWWNSPuzzleComponent()
+{
+    PrimaryComponentTick.bCanEverTick = false;
+}
+
+void UWWNSPuzzleComponent::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (bCompleteStepsFromInspectedClues && RequiredSteps.Num() > 0)
+    {
+        BindInspectedClues();
+    }
+}
+
+void UWWNSPuzzleComponent::BindInspectedClues()
+{
+    const UWorld* World = GetWorld();
+    for (TObjectIterator<UWWNSInspectableComponent> It; It; ++It)
+    {
+        UWWNSInspectableComponent* Inspectable = *It;
+        if (Inspectable->GetWorld() == World
+            && !Inspectable->ClueID.IsNone()
+            && RequiredSteps.Contains(Inspectable->ClueID))
+        {
+            Inspectable->OnInspected.AddUniqueDynamic(this, &UWWNSPuzzleComponent::HandleClueInspected);
+        }
+    }
+}
+
+void UWWNSPuzzleComponent::HandleClueInspected(AActor* InspectedActor, FName ClueID)
+{
+    CompleteStep(ClueID);
+}
+
+void UWWNSPuzzleComponent::StartPuzzle()
+{
+    if (State == EWWNSPuzzleState::Unsolved)
+    {
+        SetState(EWWNSPuzzleState::InProgress);
+    }
+}
+
+bool UWWNSPuzzleComponent::CompleteStep(FName StepID)
+{
+    if (IsSolved() || StepID.IsNone() || CompletedSteps.Contains(StepID))
+    {
+        return false;
+    }
+
+    if (RequiredSteps.Num() > 0 && !RequiredSteps.Contains(StepID))
+    {
+        UE_LOG(LogWWNSPuzzle, Warning, TEXT("Puzzle '%s': step '%s' is not one of its RequiredSteps."),
+            *PuzzleID.ToString(), *StepID.ToString());
+        return false;
+    }
+
+    StartPuzzle();
+
+    if (bStepsMustBeInOrder && RequiredSteps.IsValidIndex(CompletedSteps.Num())
+        && RequiredSteps[CompletedSteps.Num()] != StepID)
+    {
+        UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s': step '%s' out of order."),
+            *PuzzleID.ToString(), *StepID.ToString());
+        Fail();
+        return false;
+    }
+
+    CompletedSteps.Add(StepID);
+    UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s': step '%s' complete (%d/%d)."),
+        *PuzzleID.ToString(), *StepID.ToString(), CompletedSteps.Num(), RequiredSteps.Num());
+    OnStepCompleted.Broadcast(this, StepID);
+
+    // A listener may have solved or reset the puzzle in the meantime.
+    if (bSolveWhenAllStepsComplete && !IsSolved() && RequiredSteps.Num() > 0)
+    {
+        bool bAllDone = true;
+        for (const FName& Required : RequiredSteps)
+        {
+            bAllDone &= CompletedSteps.Contains(Required);
+        }
+        if (bAllDone)
+        {
+            Solve();
+        }
+    }
+    return true;
+}
+
+void UWWNSPuzzleComponent::Fail()
+{
+    if (IsSolved())
+    {
+        return;
+    }
+
+    StartPuzzle();
+    ++FailedAttempts;
+
+    float PressureDelta = PressurePerFailure;
+    if (MaxFailurePressure > 0.0f)
+    {
+        PressureDelta = FMath::Clamp(MaxFailurePressure - ReportedFailurePressure, 0.0f, PressureDelta);
+    }
+    ReportedFailurePressure += PressureDelta;
+
+    if (bResetStepsOnFailure)
+    {
+        CompletedSteps.Reset();
+    }
+
+    UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s': failed attempt %d (pressure +%.1f)."),
+        *PuzzleID.ToString(), FailedAttempts, PressureDelta);
+    OnPuzzleFailed.Broadcast(this, FailedAttempts, PressureDelta);
+
+    if (FailuresBeforeHint > 0 && FailedAttempts >= FailuresBeforeHint && !IsSolved())
+    {
+        OnHintRequested.Broadcast(this, FailedAttempts);
+    }
+}
+
+void UWWNSPuzzleComponent::Solve()
+{
+    if (IsSolved())
+    {
+        return;
+    }
+
+    SetState(EWWNSPuzzleState::Solved);
+    UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s' solved after %d failed attempts."),
+        *PuzzleID.ToString(), FailedAttempts);
+    OnPuzzleSolved.Broadcast(this);
+
+    if (SolvedMemory)
+    {
+        const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+        if (UMemoryEchoSubsystem* Memories = GameInstance ? GameInstance->GetSubsystem<UMemoryEchoSubsystem>() : nullptr)
+        {
+            Memories->ActivateMemoryFrom(SolvedMemory, GetOwner());
+        }
+    }
+}
+
+void UWWNSPuzzleComponent::ResetPuzzle()
+{
+    CompletedSteps.Reset();
+    FailedAttempts = 0;
+    ReportedFailurePressure = 0.0f;
+    SetState(EWWNSPuzzleState::Unsolved);
+}
+
+float UWWNSPuzzleComponent::GetProgress() const
+{
+    if (IsSolved())
+    {
+        return 1.0f;
+    }
+    if (RequiredSteps.Num() == 0)
+    {
+        return 0.0f;
+    }
+    int32 Done = 0;
+    for (const FName& Required : RequiredSteps)
+    {
+        Done += CompletedSteps.Contains(Required) ? 1 : 0;
+    }
+    return static_cast<float>(Done) / RequiredSteps.Num();
+}
+
+void UWWNSPuzzleComponent::SetState(EWWNSPuzzleState NewState)
+{
+    if (State == NewState)
+    {
+        return;
+    }
+    const EWWNSPuzzleState OldState = State;
+    State = NewState;
+    OnStateChanged.Broadcast(this, NewState, OldState);
+}
