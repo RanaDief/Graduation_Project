@@ -3,6 +3,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "MemoryEchoSubsystem.h"
+#include "MemoryTrackingSubsystem.h"
+#include "TimerManager.h"
 #include "UObject/UObjectIterator.h"
 #include "WWNSInspectableComponent.h"
 #include "WWNSLog.h"
@@ -15,6 +17,25 @@ UWWNSPuzzleComponent::UWWNSPuzzleComponent()
 void UWWNSPuzzleComponent::BeginPlay()
 {
     Super::BeginPlay();
+
+    if (const UMemoryTrackingSubsystem* Tracking = GetTracking();
+        Tracking && !PuzzleID.IsNone() && Tracking->IsPuzzleCompleted(PuzzleID))
+    {
+        // Solved at once, so IsSolved is right in every BeginPlay. The event
+        // waits a tick: the owner's Blueprint BeginPlay, where listeners
+        // usually bind, runs after this one.
+        CompletedSteps = RequiredSteps;
+        State = EWWNSPuzzleState::Solved;
+        UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s' restored as solved."), *PuzzleID.ToString());
+        GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+        {
+            if (IsSolved())
+            {
+                OnStateChanged.Broadcast(this, EWWNSPuzzleState::Solved, EWWNSPuzzleState::Unsolved);
+            }
+        }));
+        return;
+    }
 
     if (bCompleteStepsFromInspectedClues && RequiredSteps.Num() > 0)
     {
@@ -138,6 +159,10 @@ void UWWNSPuzzleComponent::Solve()
     SetState(EWWNSPuzzleState::Solved);
     UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle '%s' solved after %d failed attempts."),
         *PuzzleID.ToString(), FailedAttempts);
+    if (UMemoryTrackingSubsystem* Tracking = GetTracking())
+    {
+        Tracking->MarkPuzzleCompleted(PuzzleID);
+    }
     OnPuzzleSolved.Broadcast(this);
 
     if (SolvedMemory)
@@ -152,6 +177,10 @@ void UWWNSPuzzleComponent::Solve()
 
 void UWWNSPuzzleComponent::ResetPuzzle()
 {
+    if (UMemoryTrackingSubsystem* Tracking = GetTracking())
+    {
+        Tracking->ClearPuzzleCompleted(PuzzleID);
+    }
     CompletedSteps.Reset();
     FailedAttempts = 0;
     ReportedFailurePressure = 0.0f;
@@ -185,4 +214,10 @@ void UWWNSPuzzleComponent::SetState(EWWNSPuzzleState NewState)
     const EWWNSPuzzleState OldState = State;
     State = NewState;
     OnStateChanged.Broadcast(this, NewState, OldState);
+}
+
+UMemoryTrackingSubsystem* UWWNSPuzzleComponent::GetTracking() const
+{
+    const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+    return GameInstance ? GameInstance->GetSubsystem<UMemoryTrackingSubsystem>() : nullptr;
 }

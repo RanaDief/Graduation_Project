@@ -28,8 +28,11 @@ Add **WWNS Puzzle Component** to the actor that owns the puzzle, or make a Bluep
 
 `PressureDelta` is `PressurePerFailure`, capped so the total stays under `MaxFailurePressure` (0 = no cap). The sentence policy (architecture §18) is 5 per failure, 15 cap, hint after 3. Nothing applies pressure yet: the pressure system binds to `OnPuzzleFailed` when it exists, as it will to `OnMemoryPressureChange`.
 
+## Saving
+
+A solved puzzle is recorded in `UMemoryTrackingSubsystem` by `PuzzleID` (so IDs must be unique across the game) and saved with the rest of progress. After a load it starts `Solved`: `IsSolved` is true from BeginPlay and `OnStateChanged` fires on the next tick, so bind to it to show the solved look. `OnPuzzleSolved` and `SolvedMemory` do not run again. Partial progress (steps, failures) is not saved. See `Docs/Tech/Game-Framework.md`.
+
 ## Not covered yet
 
-- Persistence: state is not saved; the save system should read `GetState` / `GetCompletedSteps` by `PuzzleID`.
 - Inspectables spawned after the puzzle's BeginPlay are not auto-bound; call `CompleteStep` from them.
 - `BP_Level1PuzzleComponent` is unchanged; it can move onto this component when its owner is ready.

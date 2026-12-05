@@ -54,6 +54,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
  *   Fail()           -> OnPuzzleFailed(attempts, pressure delta) -> OnHintRequested
  *   Solve()          -> OnPuzzleSolved -> SolvedMemory (Memory Echo subsystem)
  *   Every state change also fires OnStateChanged.
+ *
+ * Solved puzzles are recorded in UMemoryTrackingSubsystem by PuzzleID. A puzzle
+ * already solved in the save starts Solved: IsSolved is true from BeginPlay,
+ * and OnStateChanged fires on the next tick so the level can show it solved.
+ * OnPuzzleSolved and SolvedMemory do not run again.
  */
 UCLASS(Blueprintable, ClassGroup = (WWNS), meta = (BlueprintSpawnableComponent))
 class WORDSWENEVERSAID_API UWWNSPuzzleComponent : public UActorComponent
@@ -66,7 +71,11 @@ public:
 
     // --- Setup -------------------------------------------------------------
 
-    /** Identifies this puzzle to story, progression and save systems, e.g. "L1_HospitalClues". */
+    /**
+     * Identifies this puzzle to story, progression and save systems, e.g.
+     * "L1_HospitalClues". Must be unique in the game: a solved puzzle is saved
+     * by this ID and starts Solved after a load.
+     */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
     FName PuzzleID;
 
@@ -152,7 +161,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Puzzle")
     void Solve();
 
-    /** Back to Unsolved with no steps, failures or reported pressure, e.g. for a checkpoint. */
+    /** Back to Unsolved with no steps, failures or reported pressure. Also forgets a saved solve. */
     UFUNCTION(BlueprintCallable, Category = "Puzzle")
     void ResetPuzzle();
 
@@ -184,6 +193,7 @@ protected:
 private:
 
     void SetState(EWWNSPuzzleState NewState);
+    class UMemoryTrackingSubsystem* GetTracking() const;
     void BindInspectedClues();
 
     UFUNCTION()
