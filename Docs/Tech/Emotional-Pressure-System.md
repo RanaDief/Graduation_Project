@@ -82,7 +82,7 @@ Automation tests `WordsWeNeverSaid.Pressure.*` (`Source/WordsWeNeverSaid/Private
 - real memories activating
 - collapse, then the level-start reset
 
-Run them from **Session Frontend › Automation**, or headless:
+The shared test game and settings helpers are in `WWNSTestGame.h`. Run them from **Session Frontend › Automation**, or headless:
 
 ```text
 UnrealEditor-Cmd WordsWeNeverSaid.uproject -ExecCmds="Automation RunTests WordsWeNeverSaid.Pressure; Quit" -unattended -nullrhi
