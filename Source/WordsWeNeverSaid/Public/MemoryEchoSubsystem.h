@@ -79,6 +79,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Memory Echo")
     bool HasMemoryPlayed(FName MemoryID) const { return ActivatedMemoryIDs.Contains(MemoryID); }
 
+    /**
+     * Replace the set of memories that count as played. UMemoryTrackingSubsystem
+     * calls it after a load (so saved memories do not play again) and for a new game.
+     */
+    void SetPlayedMemories(const TArray<FName>& MemoryIDs) { ActivatedMemoryIDs = TSet<FName>(MemoryIDs); }
+
 private:
 
     /** What is playing for one memory. */

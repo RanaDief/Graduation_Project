@@ -4,6 +4,7 @@
 #include "Components/TextBlock.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "SaveCoordinationSubsystem.h"
 #include "WWNSLog.h"
 #include "WWNSSettingsMenuWidget.h"
 
@@ -125,7 +126,62 @@ void UWWNSMainMenuWidget::SelectButton(UButton* Button)
 
 bool UWWNSMainMenuWidget::CanContinue_Implementation() const
 {
-    return false;
+    const USaveCoordinationSubsystem* Saves = GetSaves();
+    return Saves && Saves->DoesSaveExist();
+}
+
+USaveCoordinationSubsystem* UWWNSMainMenuWidget::GetSaves() const
+{
+    const UGameInstance* GameInstance = GetGameInstance();
+    return GameInstance ? GameInstance->GetSubsystem<USaveCoordinationSubsystem>() : nullptr;
+}
+
+void UWWNSMainMenuWidget::LeaveMenu()
+{
+    bLeaving = true;
+
+    // The gameplay controller sets its own input mode on BeginPlay; this
+    // just stops the menu holding the cursor during the load.
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->SetShowMouseCursor(false);
+    }
+}
+
+void UWWNSMainMenuWidget::ContinueGame()
+{
+    USaveCoordinationSubsystem* Saves = GetSaves();
+    if (bLeaving || !Saves || !Saves->DoesSaveExist())
+    {
+        return;
+    }
+    UE_LOG(LogWWNSProgression, Log, TEXT("Continue: loading the saved game"));
+    LeaveMenu();
+    Saves->OnLoadCompleted.AddUniqueDynamic(this, &UWWNSMainMenuWidget::HandleContinueLoaded);
+    Saves->ContinueGame();
+}
+
+void UWWNSMainMenuWidget::HandleContinueLoaded(bool bSuccess)
+{
+    if (USaveCoordinationSubsystem* Saves = GetSaves())
+    {
+        Saves->OnLoadCompleted.RemoveDynamic(this, &UWWNSMainMenuWidget::HandleContinueLoaded);
+    }
+    if (bSuccess)
+    {
+        return; // the saved level is opening
+    }
+
+    // Unreadable save: give the menu back.
+    bLeaving = false;
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        PC->SetInputMode(FInputModeUIOnly());
+        PC->SetShowMouseCursor(true);
+    }
+    ContinueButton->SetIsEnabled(false);
+    FocusFirstButton();
 }
 
 void UWWNSMainMenuWidget::FocusFirstButton()
@@ -152,15 +208,11 @@ void UWWNSMainMenuWidget::StartNewGame()
         return;
     }
 
-    bLeaving = true;
     UE_LOG(LogWWNSProgression, Log, TEXT("New game: opening %s"), *NewGameLevel.ToString());
-
-    // The gameplay controller sets its own input mode on BeginPlay; this
-    // just stops the menu holding the cursor during the load.
-    if (APlayerController* PC = GetOwningPlayer())
+    LeaveMenu();
+    if (USaveCoordinationSubsystem* Saves = GetSaves())
     {
-        PC->SetInputMode(FInputModeGameOnly());
-        PC->SetShowMouseCursor(false);
+        Saves->StartNewGame();
     }
 
     UGameplayStatics::OpenLevelBySoftObjectPtr(this, NewGameLevel);
@@ -199,6 +251,7 @@ void UWWNSMainMenuWidget::HandleNewGameClicked()
 void UWWNSMainMenuWidget::HandleContinueClicked()
 {
     OnContinueRequested();
+    ContinueGame();
 }
 
 void UWWNSMainMenuWidget::HandleOptionsClicked()

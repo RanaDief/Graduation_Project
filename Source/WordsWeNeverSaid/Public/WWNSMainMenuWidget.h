@@ -6,6 +6,7 @@
 #include "WWNSMainMenuWidget.generated.h"
 
 class UButton;
+class USaveCoordinationSubsystem;
 class UWWNSSettingsMenuWidget;
 
 /**
@@ -19,7 +20,9 @@ class UWWNSSettingsMenuWidget;
  * button is drawn with its Hovered brush and SelectedLabelColor, so mouse
  * and keyboard look the same.
  *
- * Continue stays disabled until a save system exists (CanContinue).
+ * Continue is enabled when a save exists (CanContinue) and loads it
+ * (USaveCoordinationSubsystem::ContinueGame). New Game clears progress
+ * held in memory; the old save is overwritten at the first save.
  * Settings (OptionsButton) opens SettingsMenuClass over the key art and
  * hides this menu until it closes. OnOptionsRequested is called as well.
  */
@@ -54,11 +57,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Main Menu")
     void OpenSettings();
 
-    /** Whether Continue is enabled. False until saving exists. */
+    /** Whether Continue is enabled: by default, whether a save exists. */
     UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category = "Main Menu")
     bool CanContinue() const;
 
-    /** Continue was clicked. No default behaviour yet. */
+    /** Continue was clicked; ContinueGame runs right after. */
     UFUNCTION(BlueprintImplementableEvent, Category = "Main Menu")
     void OnContinueRequested();
 
@@ -68,6 +71,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Main Menu")
     void StartNewGame();
+
+    /** Load the save and open its level. Does nothing without a save. */
+    UFUNCTION(BlueprintCallable, Category = "Main Menu")
+    void ContinueGame();
 
     UFUNCTION(BlueprintCallable, Category = "Main Menu")
     void QuitGame();
@@ -127,6 +134,9 @@ private:
     UFUNCTION()
     void HandleSettingsClosed();
 
+    UFUNCTION()
+    void HandleContinueLoaded(bool bSuccess);
+
     TArray<UButton*, TInlineAllocator<4>> GetButtons() const;
 
     /** Keep the highlight on the focused button; win focus back if it strayed. */
@@ -144,4 +154,9 @@ private:
 
     float FadeElapsed = 0.0f;
     bool bLeaving = false;
+
+    USaveCoordinationSubsystem* GetSaves() const;
+
+    /** Stop taking input and hand the cursor back before a level opens. */
+    void LeaveMenu();
 };

@@ -65,6 +65,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Carry")
     void PlaceOrReturn();
 
+    /** Put the held item back where it last rested, wherever the player aims. */
+    UFUNCTION(BlueprintCallable, Category = "Carry")
+    void PutBack();
+
     UFUNCTION(BlueprintPure, Category = "Carry")
     bool IsCarrying() const { return Carried.IsValid(); }
 
