@@ -32,13 +32,13 @@ Leave `NextLevel` empty for the final level: progress is saved and nothing opens
 - **Checkpoint:** call `SaveGame` on the save subsystem. Saves made while one is writing are queued.
 - **Continue (main menu):** enabled when a save exists. It loads the save, restores progress and opens the saved level. If the save cannot be read, the menu comes back with Continue disabled.
 - **New Game (main menu):** clears progress in memory. The old save file is overwritten at the next save.
-- After a load, memories already discovered do not play again, and solved puzzles start solved.
+- After a load, memories already discovered do not play again, solved puzzles start solved, and started puzzles keep their steps and failures (`Docs/Gameplay/Puzzle-Component.md`).
 
 One slot (`Main`) for now. Saved files: `Saved/SaveGames/Main.sav` in the editor.
 
 ## Not covered yet
 
 - Player position: Continue starts the saved level from its PlayerStart.
-- Partial puzzle progress and pressure are not saved.
+- The pressure level and the positions of moved or placed objects are not saved.
 - `DA_StoryEvent` conditions (architecture §20): story flags are stored here, but nothing evaluates story events yet.
 - Multiple save slots and a save indicator in the UI.

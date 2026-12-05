@@ -59,6 +59,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
  * already solved in the save starts Solved: IsSolved is true from BeginPlay,
  * and OnStateChanged fires on the next tick so the level can show it solved.
  * OnPuzzleSolved and SolvedMemory do not run again.
+ *
+ * With bSaveProgress, an unsolved puzzle's steps and failures are restored
+ * the same way: it starts InProgress, OnStateChanged fires on the next tick,
+ * and IsStepComplete tells which steps to show done. OnStepCompleted does not
+ * fire again for restored steps.
  */
 UCLASS(Blueprintable, ClassGroup = (WWNS), meta = (BlueprintSpawnableComponent))
 class WORDSWENEVERSAID_API UWWNSPuzzleComponent : public UActorComponent
@@ -120,6 +125,15 @@ public:
     /** Fire OnHintRequested on this failure and every one after it. 0 = never. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Failure", meta = (ClampMin = "0"))
     int32 FailuresBeforeHint = 0;
+
+    /**
+     * Save completed steps and failures of the unsolved puzzle, and restore
+     * them after a load. Turn off when the steps depend on world state that is
+     * not saved, e.g. objects the player placed: the steps would come back
+     * without the objects in place.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+    bool bSaveProgress = true;
 
     // --- Results -----------------------------------------------------------
 
@@ -193,6 +207,12 @@ protected:
 private:
 
     void SetState(EWWNSPuzzleState NewState);
+
+    /** Take a saved solve or saved progress, if any. */
+    void RestoreSavedState();
+
+    /** Keep the tracking subsystem's copy of this puzzle's progress current. */
+    void RecordProgress() const;
     class UMemoryTrackingSubsystem* GetTracking() const;
     void BindInspectedClues();
 

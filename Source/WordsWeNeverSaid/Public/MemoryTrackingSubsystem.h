@@ -2,10 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "WWNS_SaveGame.h"
 #include "MemoryTrackingSubsystem.generated.h"
 
 class UMemoryEchoDataAsset;
-class UWWNS_SaveGame;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
     FOnTrackedIDAdded,
@@ -48,6 +48,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Memory Tracking")
     bool IsPuzzleCompleted(FName PuzzleID) const { return CompletedPuzzleIDs.Contains(PuzzleID); }
 
+    /** Where an unsolved puzzle has got to. UWWNSPuzzleComponent keeps this up to date. */
+    void SetPuzzleProgress(FName PuzzleID, const FWWNSPuzzleProgress& Progress);
+    void ClearPuzzleProgress(FName PuzzleID) { PuzzleProgress.Remove(PuzzleID); }
+    const FWWNSPuzzleProgress* FindPuzzleProgress(FName PuzzleID) const { return PuzzleProgress.Find(PuzzleID); }
+
     /** Forget everything, for a new game. Discovered memories can play again. */
     UFUNCTION(BlueprintCallable, Category = "Memory Tracking")
     void ResetProgress();
@@ -65,4 +70,5 @@ private:
 
     TSet<FName> DiscoveredMemoryIDs;
     TSet<FName> CompletedPuzzleIDs;
+    TMap<FName, FWWNSPuzzleProgress> PuzzleProgress;
 };

@@ -41,6 +41,7 @@ void UMemoryTrackingSubsystem::MarkPuzzleCompleted(FName PuzzleID)
         return;
     }
     CompletedPuzzleIDs.Add(PuzzleID);
+    PuzzleProgress.Remove(PuzzleID);
     UE_LOG(LogWWNSPuzzle, Log, TEXT("Puzzle completed: %s"), *PuzzleID.ToString());
     OnPuzzleCompleted.Broadcast(PuzzleID);
 }
@@ -50,10 +51,19 @@ void UMemoryTrackingSubsystem::ClearPuzzleCompleted(FName PuzzleID)
     CompletedPuzzleIDs.Remove(PuzzleID);
 }
 
+void UMemoryTrackingSubsystem::SetPuzzleProgress(FName PuzzleID, const FWWNSPuzzleProgress& Progress)
+{
+    if (!PuzzleID.IsNone() && !CompletedPuzzleIDs.Contains(PuzzleID))
+    {
+        PuzzleProgress.Add(PuzzleID, Progress);
+    }
+}
+
 void UMemoryTrackingSubsystem::ResetProgress()
 {
     DiscoveredMemoryIDs.Reset();
     CompletedPuzzleIDs.Reset();
+    PuzzleProgress.Reset();
     SyncPlayedMemories();
 }
 
@@ -61,12 +71,14 @@ void UMemoryTrackingSubsystem::WriteTo(UWWNS_SaveGame& Save) const
 {
     Save.DiscoveredMemoryIDs = DiscoveredMemoryIDs.Array();
     Save.CompletedPuzzleIDs = CompletedPuzzleIDs.Array();
+    Save.PuzzleProgress = PuzzleProgress;
 }
 
 void UMemoryTrackingSubsystem::ReadFrom(const UWWNS_SaveGame& Save)
 {
     DiscoveredMemoryIDs = TSet<FName>(Save.DiscoveredMemoryIDs);
     CompletedPuzzleIDs = TSet<FName>(Save.CompletedPuzzleIDs);
+    PuzzleProgress = Save.PuzzleProgress;
     SyncPlayedMemories();
 }
 

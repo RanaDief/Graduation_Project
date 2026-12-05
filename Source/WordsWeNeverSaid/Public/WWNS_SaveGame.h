@@ -4,6 +4,23 @@
 #include "GameFramework/SaveGame.h"
 #include "WWNS_SaveGame.generated.h"
 
+/** Where an unsolved puzzle had got to. Solved puzzles are in CompletedPuzzleIDs instead. */
+USTRUCT(BlueprintType)
+struct FWWNSPuzzleProgress
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Puzzle")
+    TArray<FName> CompletedSteps;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Puzzle")
+    int32 FailedAttempts = 0;
+
+    /** Pressure already reported, so MaxFailurePressure still caps the total. */
+    UPROPERTY(BlueprintReadOnly, Category = "Puzzle")
+    float ReportedFailurePressure = 0.0f;
+};
+
 /**
  * What goes into the .sav file (architecture §21). Filled and read only by
  * USaveCoordinationSubsystem; gameplay code never touches it directly.
@@ -33,6 +50,10 @@ public:
 
     UPROPERTY()
     TArray<FName> CompletedPuzzleIDs;
+
+    /** Unsolved puzzles the player has started, by PuzzleID. */
+    UPROPERTY()
+    TMap<FName, FWWNSPuzzleProgress> PuzzleProgress;
 
     /** Player decisions and stats by key. */
     UPROPERTY()

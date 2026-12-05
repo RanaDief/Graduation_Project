@@ -30,7 +30,9 @@ Add **WWNS Puzzle Component** to the actor that owns the puzzle, or make a Bluep
 
 ## Saving
 
-A solved puzzle is recorded in `UMemoryTrackingSubsystem` by `PuzzleID` (so IDs must be unique across the game) and saved with the rest of progress. After a load it starts `Solved`: `IsSolved` is true from BeginPlay and `OnStateChanged` fires on the next tick, so bind to it to show the solved look. `OnPuzzleSolved` and `SolvedMemory` do not run again. Partial progress (steps, failures) is not saved. See `Docs/Tech/Game-Framework.md`.
+A solved puzzle is recorded in `UMemoryTrackingSubsystem` by `PuzzleID` (so IDs must be unique across the game) and saved with the rest of progress. After a load it starts `Solved`: `IsSolved` is true from BeginPlay and `OnStateChanged` fires on the next tick, so bind to it to show the solved look. `OnPuzzleSolved` and `SolvedMemory` do not run again.
+
+An unsolved puzzle the player has started is saved too (`bSaveProgress`, on by default): completed steps, failed attempts and the pressure already reported (so `MaxFailurePressure` still caps the total). After a load it starts `InProgress` with those restored; `OnStateChanged` fires on the next tick. `OnStepCompleted` does not fire again for restored steps, so show them done with `IsStepComplete`. Turn `bSaveProgress` off when the steps depend on world state that is not saved, such as objects the player placed: the steps would come back without the objects in place. See `Docs/Tech/Game-Framework.md`.
 
 ## Not covered yet
 
