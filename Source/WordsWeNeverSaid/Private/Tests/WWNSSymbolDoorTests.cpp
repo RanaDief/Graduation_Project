@@ -7,6 +7,7 @@
 #include "MemoryEchoSubsystem.h"
 #include "MemoryTrackingSubsystem.h"
 #include "Misc/ScopeExit.h"
+#include "Sound/SoundWave.h"
 #include "WWNSGameUserSettings.h"
 #include "WWNSInspectableComponent.h"
 #include "WWNSInteractable.h"
@@ -551,6 +552,97 @@ bool FWWNSSymbolDoorSolveTest::RunTest(const FString& Parameters)
     Early.Actor->OpenDoor();
     TestTrue("OpenDoor works without solving", Early.Actor->IsDoorOpen());
     TestFalse("Opening by hand does not solve the puzzle", Early.Puzzle->IsSolved());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWWNSSymbolDoorVoiceTest, "WordsWeNeverSaid.SymbolDoor.VoicedLines", WWNSSymbolDoorTests::Flags)
+bool FWWNSSymbolDoorVoiceTest::RunTest(const FString& Parameters)
+{
+    using namespace WWNSSymbolDoorTests;
+    AddExpectedError(TEXT("No game viewport was found"), EAutomationExpectedErrorFlags::Contains, 0);
+    AddExpectedError(TEXT("Script Msg called by"), EAutomationExpectedErrorFlags::Contains, 0);
+    AddExpectedError(TEXT("loops; using the line's Seconds"), EAutomationExpectedErrorFlags::Contains, 1);
+    FScopedPressureSettings Settings(false);
+    FDoorTestGame Game;
+    UTEST_NOT_NULL("World", Game.World);
+    UWWNSSubtitleSubsystem* Subtitles = Game.GameInstance->GetSubsystem<UWWNSSubtitleSubsystem>();
+
+    auto MakeVoice = [](float Seconds, bool bLooping = false)
+    {
+        USoundWave* Voice = NewObject<USoundWave>(GetTransientPackage());
+        Voice->Duration = Seconds;
+        Voice->bLooping = bLooping;
+        return Voice;
+    };
+
+    // A 3 s voice on a line set to 1 s: the line lasts 3 s.
+    FWWNSSymbolPuzzleLine Long;
+    Long.Text = FText::FromString(TEXT("Just listen..."));
+    Long.Seconds = 1.0f;
+    Long.Voice = MakeVoice(3.0f);
+    // A 1 s voice on a line set to 2 s: the line lasts 2 s.
+    FWWNSSymbolPuzzleLine Short;
+    Short.Text = FText::FromString(TEXT("I don't want to..."));
+    Short.Seconds = 2.0f;
+    Short.Voice = MakeVoice(1.0f);
+    // A voice with no Seconds and no text: the voice's length.
+    FWWNSSymbolPuzzleLine VoiceOnly;
+    VoiceOnly.Voice = MakeVoice(1.5f);
+    // A looping voice cannot be waited for: the line's Seconds are used.
+    FWWNSSymbolPuzzleLine Looping;
+    Looping.Text = FText::FromString(TEXT("..."));
+    Looping.Seconds = 0.5f;
+    Looping.Voice = MakeVoice(4.0f, true);
+
+    UWWNSSymbolPuzzleConfig* Config = MakeConfig();
+    Config->SolvedLines = { Long, Short, VoiceOnly, Looping };
+    FRig Rig(Game.World, Config);
+
+    Press(Rig.Memory);
+    Press(Rig.Accident);
+    Press(Rig.Coma);
+    TestTrue("Solved", Rig.Puzzle->IsSolved());
+    if (Subtitles)
+    {
+        TestEqual("Voiced line's subtitle lasts as long as its voice", Subtitles->GetCurrentSubtitle().Duration, 3.0f, 0.01f);
+    }
+    AdvanceTimers(Game.World, 2.0f);
+    TestFalse("Door waits past the line's Seconds while the voice plays", Rig.Actor->IsDoorOpening());
+    if (Subtitles)
+    {
+        TestEqual("Still on the long voice", Subtitles->GetCurrentSubtitle().Text.ToString(), FString(TEXT("Just listen...")));
+    }
+    AdvanceTimers(Game.World, 1.1f);
+    if (Subtitles)
+    {
+        TestEqual("Next line after the voice ends", Subtitles->GetCurrentSubtitle().Text.ToString(), FString(TEXT("I don't want to...")));
+    }
+    AdvanceTimers(Game.World, 1.5f);
+    if (Subtitles)
+    {
+        TestEqual("A short voice keeps the line's longer Seconds", Subtitles->GetCurrentSubtitle().Text.ToString(), FString(TEXT("I don't want to...")));
+    }
+    AdvanceTimers(Game.World, 0.6f);
+    TestFalse("Voice-only line waits for its voice", Rig.Actor->IsDoorOpening());
+    AdvanceTimers(Game.World, 1.0f);
+    TestFalse("Still waiting for the voice-only line", Rig.Actor->IsDoorOpening());
+    AdvanceTimers(Game.World, 0.6f);
+    if (Subtitles)
+    {
+        TestEqual("Looping voice line shown", Subtitles->GetCurrentSubtitle().Text.ToString(), FString(TEXT("...")));
+    }
+    AdvanceTimers(Game.World, 0.6f);
+    TestTrue("Looping voice did not hold the door for its 4 s", Rig.Actor->IsDoorOpen() || Rig.Actor->IsDoorOpening());
+
+    // Reset in the middle of a voiced line cancels the rest.
+    Rig.Puzzle->ResetPuzzle();
+    Press(Rig.Memory);
+    Press(Rig.Accident);
+    Press(Rig.Coma);
+    AdvanceTimers(Game.World, 1.0f);
+    Rig.Puzzle->ResetPuzzle();
+    AdvanceTimers(Game.World, 10.0f);
+    TestFalse("Reset during a voice cancels the door", Rig.Actor->IsDoorOpening() || Rig.Actor->IsDoorOpen());
     return true;
 }
 

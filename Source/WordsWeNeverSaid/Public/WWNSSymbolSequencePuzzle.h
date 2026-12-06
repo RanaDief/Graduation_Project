@@ -7,6 +7,7 @@
 
 class AWWNSPuzzleSymbol;
 class AWWNSSymbolSequencePuzzle;
+class UAudioComponent;
 class UMemoryEchoDataAsset;
 class USoundBase;
 class UWWNSSymbolPuzzleConfig;
@@ -91,6 +92,7 @@ private:
     void SetDoorAlpha(float Alpha);
     void FinishDoor();
     void PlaySound(USoundBase* Sound, const AActor* At) const;
+    void StopVoice();
     AWWNSPuzzleSymbol* FindSymbol(FName StepID) const;
 
     UFUNCTION()
@@ -115,6 +117,7 @@ private:
     FTransform ClosedDoorTransform;
     FTimerHandle RejectTimer;
     FTimerHandle LineTimer;
+    TWeakObjectPtr<UAudioComponent> VoiceAudio;
     int32 NextLine = 0;
     float DoorAlpha = 0.0f;
     bool bRevealed = false;

@@ -18,8 +18,16 @@ struct WORDSWENEVERSAID_API FWWNSSymbolPuzzleLine
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Line", meta = (MultiLine = "true"))
     FText Text;
 
+    /**
+     * How long the line stays before the next one. With a Voice, the longer of
+     * this and the voice's length; 0 with neither = the subtitle's reading time.
+     */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Line", meta = (ClampMin = "0.0"))
     float Seconds = 0.0f;
+
+    /** Optional recording of the line, played from the door. Must not loop. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Line")
+    TObjectPtr<USoundBase> Voice;
 };
 
 UCLASS(BlueprintType)

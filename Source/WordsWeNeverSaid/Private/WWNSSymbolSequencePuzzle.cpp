@@ -1,5 +1,6 @@
 #include "WWNSSymbolSequencePuzzle.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -88,6 +89,7 @@ void AWWNSSymbolSequencePuzzle::EndPlay(const EEndPlayReason::Type EndPlayReason
             Symbol->OnPressed.RemoveAll(this);
         }
     }
+    StopVoice();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -313,6 +315,22 @@ void AWWNSSymbolSequencePuzzle::ShowNextSolvedLine()
     {
         const FWWNSSymbolPuzzleLine& Line = Config->SolvedLines[NextLine++];
         float Seconds = Line.Seconds;
+        StopVoice();
+        if (Line.Voice)
+        {
+            const float VoiceSeconds = Line.Voice->GetDuration();
+            if (VoiceSeconds >= INDEFINITELY_LOOPING_DURATION)
+            {
+                UE_LOG(LogWWNSPuzzle, Warning, TEXT("Symbol puzzle %s: solved line %d's voice %s loops; using the line's Seconds instead."),
+                    *GetName(), NextLine - 1, *Line.Voice->GetName());
+            }
+            else
+            {
+                Seconds = FMath::Max(Seconds, VoiceSeconds);
+            }
+            const AActor* From = Door ? Door.Get() : static_cast<const AActor*>(this);
+            VoiceAudio = UGameplayStatics::SpawnSoundAtLocation(this, Line.Voice, From->GetActorLocation());
+        }
         if (Seconds <= 0.0f && !Line.Text.IsEmpty())
         {
             Seconds = UWWNSSubtitleSubsystem::GetReadingSeconds(Line.Text);
@@ -335,6 +353,7 @@ void AWWNSSymbolSequencePuzzle::HandleStateChanged(UWWNSPuzzleComponent* InPuzzl
     if (NewState != EWWNSPuzzleState::Solved && (bDoorOpen || bDoorOpening || GetWorldTimerManager().IsTimerActive(LineTimer)))
     {
         GetWorldTimerManager().ClearTimer(LineTimer);
+        StopVoice();
         bDoorOpen = false;
         bDoorOpening = false;
         DoorAlpha = 0.0f;
@@ -384,6 +403,15 @@ void AWWNSSymbolSequencePuzzle::PlaySound(USoundBase* Sound, const AActor* At) c
     {
         UGameplayStatics::PlaySoundAtLocation(this, Sound, At->GetActorLocation());
     }
+}
+
+void AWWNSSymbolSequencePuzzle::StopVoice()
+{
+    if (UAudioComponent* Audio = VoiceAudio.Get())
+    {
+        Audio->Stop();
+    }
+    VoiceAudio.Reset();
 }
 
 AWWNSPuzzleSymbol* AWWNSSymbolSequencePuzzle::FindSymbol(FName StepID) const
