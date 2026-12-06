@@ -2,7 +2,7 @@
 
 `UWWNSEmotionalPressureSubsystem` (C++, `Source/WordsWeNeverSaid/Public/WWNSEmotionalPressureSubsystem.h`) keeps the player's emotional pressure, 0 to 100, and announces changes. Design: GDD §6.5, `Docs/Gameplay/Emotional-Pressure.md`; architecture §12–13.
 
-It is a game-instance subsystem, not the `UEmotionalPressureComponent` on the player that architecture §12 sketches (the open question in `Player-Character-Plan.md` §7.1). Lighting, audio, distortion and UI all listen to it, and none of it is about the player's body. The function and event names are the ones from architecture §12–13.
+It is a game-instance subsystem, not a `UEmotionalPressureComponent` on the player as first planned; the team approved this, and architecture §12 now describes the subsystem. Lighting, audio, distortion and UI all listen to it, and none of it is about the player's body. The function and event names are the ones from architecture §12–13.
 
 It only keeps the value. **Effects are not part of it**: each environment, audio or UI piece binds to the events and decides how to react, so one state drives every effect consistently (GDD §12.2).
 
@@ -15,7 +15,7 @@ It only keeps the value. **Effects are not part of it**: each environment, audio
 | High | 70–99 | unstable |
 | Maximum | 100 | overload: the sequence collapses |
 
-Architecture §12 lists five stage names (Calm, Uneasy, Distressed, Critical, Collapse) without numbers. These four are the ones `Emotional-Pressure.md` defines, with its thresholds; Collapse is `IsCollapsing` here, not a stage. Tune them in **Project Settings › Game › Emotional Pressure** (`UWWNSPressureSettings`, saved to `DefaultGame.ini`).
+These four are the ones `Emotional-Pressure.md` defines, with its thresholds, and architecture §12 uses them too. They replace five stage names planned earlier (Calm, Uneasy, Distressed, Critical, Collapse): Collapse is `IsCollapsing` here, not a stage. Tune them in **Project Settings › Game › Emotional Pressure** (`UWWNSPressureSettings`, saved to `DefaultGame.ini`).
 
 ## What changes pressure
 
