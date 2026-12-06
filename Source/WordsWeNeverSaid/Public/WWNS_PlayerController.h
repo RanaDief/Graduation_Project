@@ -4,7 +4,10 @@
 #include "GameFramework/PlayerController.h"
 #include "WWNS_PlayerController.generated.h"
 
+class UInputAction;
 class UInputMappingContext;
+class UWWNSPauseMenuWidget;
+class SWidget;
 
 /** What the player is currently doing; decides which controls are live. */
 UENUM(BlueprintType)
@@ -27,6 +30,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     EWWNSControlMode,
     PreviousMode
 );
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPauseMenuChanged, bool, bOpen);
 
 /**
  * The player's controller, as described in Docs/05-Architecture-Design.md §6.
@@ -68,6 +73,39 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
     int32 ModeContextPriority = 1;
 
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+    TObjectPtr<UInputMappingContext> SystemMappingContext;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+    TObjectPtr<UInputAction> PauseAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+    int32 SystemContextPriority = 10;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pause")
+    TSubclassOf<UWWNSPauseMenuWidget> PauseMenuClass;
+
+    UPROPERTY(BlueprintAssignable, Category = "Pause")
+    FOnPauseMenuChanged OnPauseMenuChanged;
+
+    UFUNCTION(BlueprintCallable, Category = "Pause")
+    bool OpenPauseMenu();
+
+    UFUNCTION(BlueprintCallable, Category = "Pause")
+    void ClosePauseMenu();
+
+    UFUNCTION(BlueprintCallable, Category = "Pause")
+    void TogglePauseMenu();
+
+    UFUNCTION(BlueprintPure, Category = "Pause")
+    bool IsPauseMenuOpen() const { return bPauseMenuOpen; }
+
+    UFUNCTION(BlueprintPure, Category = "Pause")
+    bool CanOpenPauseMenu() const;
+
+    UFUNCTION(BlueprintPure, Category = "Pause")
+    UWWNSPauseMenuWidget* GetPauseMenu() const { return PauseMenu; }
+
     /** Fires after the mode changes and its controls are in place. */
     UPROPERTY(BlueprintAssignable, Category = "Input")
     FOnControlModeChanged OnControlModeChanged;
@@ -89,6 +127,8 @@ public:
 protected:
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void SetupInputComponent() override;
 
 private:
 
@@ -102,4 +142,21 @@ private:
     void ApplyInputMode();
 
     EWWNSControlMode ControlMode = EWWNSControlMode::Exploration;
+
+    UFUNCTION()
+    void HandlePauseMenuResume();
+
+    void RestoreInputAfterPause();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UWWNSPauseMenuWidget> PauseMenu;
+
+    TWeakPtr<SWidget> FocusBeforePause;
+    bool bPauseMenuOpen = false;
+    bool bPauseHidHUD = false;
+    bool bIgnoreInputBeforePause = false;
+    bool bCursorBeforePause = false;
+    bool bHideCursorDuringCaptureBeforePause = true;
+    EMouseCaptureMode CaptureModeBeforePause = EMouseCaptureMode::CapturePermanently;
+    EMouseLockMode LockModeBeforePause = EMouseLockMode::DoNotLock;
 };
