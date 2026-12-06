@@ -203,9 +203,9 @@ Inspection view (decision 3): neither option in section 7. The object is hidden 
 
 ## 7. Decisions needed from the team
 
-1. **Where emotional pressure lives** (Dev 2). Architecture §12 puts `UEmotionalPressureComponent` on the player; GDD §12 calls it a "Pressure Manager", and the Level 1 decision says pressure is "data". Recommendation: a `UWorldSubsystem` or game-instance subsystem, because the environment, audio and UI listen to it and it is not about the player's body. The character then needs nothing pressure-specific.
-2. **Interface type:** C++ `IWWNSInteractable` (recommended above) instead of the Blueprint-only `BPI_Interactable`.
-3. **Inspection view:** render-target viewport or a hidden inspection scene in the level. The render target is more self-contained; the scene is easier to light by hand.
+1. **Where emotional pressure lives** (Dev 2). **Decided:** a game-instance subsystem, `UWWNSEmotionalPressureSubsystem` (`Docs/Tech/Emotional-Pressure-System.md`), not a component on the player, because the environment, audio and UI listen to it and it is not about the player's body. The character needs nothing pressure-specific. Architecture §12 updated.
+2. **Interface type.** **Decided:** C++ `IWWNSInteractable` instead of the Blueprint-only `BPI_Interactable`. Architecture §10 updated.
+3. **Inspection view.** **Decided:** neither; a copy of the object is held in front of the camera with first-person rendering and keeps the room's lighting (section 6a). Architecture §11 updated.
 4. **Interaction range:** one global value (proposal 200 cm) or per object.
 5. **Jump:** keep or remove. No level design currently needs it.
 6. **Walk speed:** confirm the 250–300 cm/s range in playtests.
