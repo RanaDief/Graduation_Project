@@ -48,7 +48,7 @@ PlayerController
 PlayerCharacter
     │
     ├── Interaction Component
-    ├── Emotional Pressure Component
+    ├── Inspection / Carry Components
     └── Other Modular Components
             │
             ├───────────────┐
@@ -76,8 +76,9 @@ AWWNS_GameInstance
 AWWNS_GameMode
 AWWNS_PlayerController
 AWWNS_PlayerCharacter
-AWWNS_Interactable
 ```
+
+Interactive objects are not a base class: they are ordinary actors with interaction components (section 8).
 
 The naming prefix `AWWNS_` refers to **Words We Never Said**.
 
@@ -208,30 +209,24 @@ A simple hidden shadow-proxy mesh may be used when body shadows are needed. It m
 
 ---
 
-## 8. Interactable Base Class
+## 8. Interactable Objects
 
-### Class
+### Components, not a base class
 
-```text
-AWWNS_Interactable
-```
-
-Not every object in the world needs to inherit from this class.
-
-Normal environment meshes do not need interaction functionality.
-
-Potential hierarchy:
+Interactive objects are ordinary actors. They gain their role by adding components, so one object can combine roles (an object that is both inspectable and carryable) and props already placed in a level can be made interactive without replacing them.
 
 ```text
-AWWNS_Interactable
-├── BP_InspectableObject
-├── BP_PickupObject
-├── BP_Door
-├── BP_PuzzleObject
-└── BP_EmotionalObject
+UWWNSInteractableComponent     generic use: switch, drawer, door (prompt, OnInteracted)
+UWWNSInspectableComponent      can be picked up and examined (ClueID, name, description)
+UWWNSCarryableComponent        can be carried and placed (ItemID)
+UWWNSPlacementTargetComponent  a spot that accepts carried items (AcceptedItemIDs)
 ```
 
-Blueprint Interfaces can also allow objects to participate in the interaction system without requiring a rigid inheritance hierarchy.
+Normal environment meshes add nothing and are ignored by the interaction trace.
+
+Actors with their own interaction logic in C++ implement the interaction interface (section 10) directly, for example `AMemoryEchoTrigger` and `AWWNSPuzzleSymbol`.
+
+> **Changed from the original design:** an `AWWNS_Interactable` base actor with child classes (`BP_InspectableObject`, `BP_PickupObject`, `BP_Door`, ...) was planned. Components replace it: an inheritance tree cannot express combined roles, and every placed prop would have had to be swapped for a new actor.
 
 ---
 
@@ -240,7 +235,7 @@ Blueprint Interfaces can also allow objects to participate in the interaction sy
 ### Component
 
 ```text
-UInteractionComponent
+UWWNSInteractionComponent
 ```
 
 The Interaction Component is attached to the Player Character.
@@ -265,31 +260,35 @@ Interactable
 
 The component uses this channel to detect objects that can be interacted with.
 
-The interaction system should avoid unnecessary continuous polling and instead use controlled tracing based on player state and input.
+The interaction system should avoid unnecessary continuous polling and instead use controlled tracing based on player state and input. It traces only in exploration mode, on a timer (about 15 Hz) rather than every frame, and a second visibility trace confirms line of sight. Inspection (`UWWNSInspectionComponent`) and carrying (`UWWNSCarryComponent`) are separate components on the character, because each is its own player state with its own input context; the interaction component only finds the target and routes the request.
 
 ---
 
 ## 10. Interaction Interface
 
-### Blueprint Interface
+### Interface
 
 ```text
-BPI_Interactable
+IWWNSInteractable
 ```
+
+A C++ interface that Blueprints can also implement, so both C++ actors and Blueprint props can take part.
 
 ### Functions
 
 ```text
-CanInteract()
-OnHover()
-OnUnhover()
-Interact()
-OnInspect()
+CanInteract(InteractingActor)
+OnFocused(InteractingActor)
+OnUnfocused(InteractingActor)
+Interact(InteractingActor)
+GetInteractionPrompt()      e.g. "Inspect", "Pick up"
 ```
 
 This keeps the interaction system loosely coupled.
 
 Different objects can implement the interface differently without the Player Character needing to know their concrete classes.
+
+> **Changed from the original design:** the planned `BPI_Interactable` was a Blueprint interface, which C++ classes cannot implement. `OnHover` / `OnUnhover` are named `OnFocused` / `OnUnfocused`. There is no `OnInspect`: inspecting is something the player does, so an inspectable object's `Interact` starts inspection, and objects that need to react listen to the Inspectable component's `OnInspected` event.
 
 ---
 
@@ -297,7 +296,9 @@ Different objects can implement the interface differently without the Player Cha
 
 Inspection is treated as a modular interaction state.
 
-Inspected objects are hidden in the world and displayed in a dedicated isolated inspection scene or render-target viewport. This gives every object controlled lighting and rotation space, and prevents world geometry from clipping through it.
+Inspected objects are hidden in the world, and a copy of their meshes is held in front of the camera with first-person rendering. The copy keeps the room's lighting, so the mood of the scene carries into inspection, and first-person rendering prevents world geometry from clipping through it.
+
+> **Changed from the original design:** a separate inspection scene or render-target viewport with its own lighting was planned. It remains an option if some objects prove too dark to read in the room's lighting.
 
 When the player examines an object:
 
@@ -308,9 +309,11 @@ Interaction Component detects object
         ↓
 CanInteract()
         ↓
-OnInspect()
+Interact() → Inspection Component begins inspection
         ↓
 Inspection state
+        ↓
+OnInspected (first full inspection)
         ↓
 Object-specific response
 ```
@@ -330,13 +333,13 @@ Possible responses include:
 
 ## 12. Emotional Pressure System
 
-### Component
+### Subsystem
 
 ```text
-UEmotionalPressureComponent
+UWWNSEmotionalPressureSubsystem
 ```
 
-The component maintains the player's current emotional pressure.
+A game-instance subsystem maintains the current emotional pressure. It is not a component on the player: the environment, audio and UI react to it, and it is not about the player's body. Details: `Docs/Tech/Emotional-Pressure-System.md`.
 
 Conceptual range:
 
@@ -356,20 +359,19 @@ GetCurrentPressure()
 ### Pressure Stages
 
 ```text
-Calm
-Uneasy
-Distressed
-Critical
-Collapse
+Low
+Medium
+High
+Maximum
 ```
 
-The exact numeric thresholds can be configured later.
+The thresholds are project settings. At maximum pressure the collapse starts (section 13).
 
 ---
 
 ## 13. Pressure Events
 
-The Pressure Component exposes events rather than forcing other systems to constantly check its value.
+The pressure subsystem exposes events rather than forcing other systems to constantly check its value.
 
 Important events include:
 
@@ -1076,13 +1078,15 @@ Example: The player inspects an important emotional object.
 ```text
 Player looks at object
         ↓
-UInteractionComponent
+UWWNSInteractionComponent
         ↓
 Interactable trace
         ↓
-BPI_Interactable::CanInteract()
+IWWNSInteractable::CanInteract()
         ↓
-BPI_Interactable::OnInspect()
+IWWNSInteractable::Interact() → inspection
+        ↓
+OnInspected
         ↓
 UMemoryEchoComponent
         ↓
