@@ -8,6 +8,8 @@
 #include "MemoryTrackingSubsystem.h"
 #include "Misc/ScopeExit.h"
 #include "Sound/SoundWave.h"
+#include "StoryProgressionSubsystem.h"
+#include "WWNSProgressionController.h"
 #include "WWNSGameUserSettings.h"
 #include "WWNSInspectableComponent.h"
 #include "WWNSInteractable.h"
@@ -832,6 +834,150 @@ bool FWWNSSymbolDoorSetupTest::RunTest(const FString& Parameters)
     Press(OnlyMemory);
     TestEqual("Missing symbols: the present one still lights", OnlyMemory->GetState(), ESymbol::Active);
     TestFalse("Missing symbols: not solved", Missing->GetPuzzle()->IsSolved());
+    return true;
+}
+
+namespace WWNSProgressionTests
+{
+    using namespace WWNSSymbolDoorTests;
+
+    const FName SolvedFlag(TEXT("Test.DoorSolved"));
+    const FName OpenedFlag(TEXT("Test.DoorOpened"));
+
+    AWWNSProgressionController* SpawnController(UWorld* World, AWWNSSymbolSequencePuzzle* Puzzle, bool bBeginPlay = true)
+    {
+        AWWNSProgressionController* Controller = World->SpawnActor<AWWNSProgressionController>();
+        Controller->SymbolPuzzle = Puzzle;
+        Controller->PuzzleSolvedFlag = SolvedFlag;
+        Controller->DoorOpenedFlag = OpenedFlag;
+        // Tests must not write the real save slot.
+        Controller->bSaveWhenDoorOpens = false;
+        if (bBeginPlay)
+        {
+            Controller->DispatchBeginPlay();
+        }
+        return Controller;
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWWNSProgressionDoorTest, "WordsWeNeverSaid.Progression.DoorFlagsAndEvents", WWNSSymbolDoorTests::Flags)
+bool FWWNSProgressionDoorTest::RunTest(const FString& Parameters)
+{
+    using namespace WWNSProgressionTests;
+    AddExpectedError(TEXT("No game viewport was found"), EAutomationExpectedErrorFlags::Contains, 0);
+    AddExpectedError(TEXT("Script Msg called by"), EAutomationExpectedErrorFlags::Contains, 0);
+    FScopedPressureSettings Settings(false);
+    FDoorTestGame Game;
+    UTEST_NOT_NULL("World", Game.World);
+    UStoryProgressionSubsystem* Story = Game.GameInstance->GetSubsystem<UStoryProgressionSubsystem>();
+    UTEST_NOT_NULL("Story", Story);
+
+    UWWNSSymbolPuzzleConfig* Config = MakeConfig();
+    FWWNSSymbolPuzzleLine Line;
+    Line.Text = FText::FromString(TEXT("Just listen..."));
+    Line.Seconds = 2.0f;
+    Config->SolvedLines = { Line };
+    FRig Rig(Game.World, Config, false);
+    // The controller starts before the puzzle, as it may in a level.
+    AWWNSProgressionController* Controller = SpawnController(Game.World, Rig.Actor);
+    Rig.BeginPlay();
+    UWWNSProgressionTestListener* Listener = NewObject<UWWNSProgressionTestListener>(Controller);
+    Listener->Listen(Controller);
+    AdvanceTimers(Game.World, 0.1f);
+
+    TestFalse("No flags before solving", Story->HasStoryFlag(SolvedFlag) || Story->HasStoryFlag(OpenedFlag));
+    TestFalse("Door not opened before solving", Controller->IsDoorOpened());
+
+    Press(Rig.Memory);
+    Press(Rig.Accident);
+    TestFalse("Two symbols do not count", Story->HasStoryFlag(SolvedFlag));
+    Press(Rig.Coma);
+    TestTrue("Solved flag set", Story->HasStoryFlag(SolvedFlag));
+    TestEqual("Solved event once", Listener->SolvedCount, 1);
+    TestFalse("Door flag waits for the door", Story->HasStoryFlag(OpenedFlag));
+    TestFalse("Not opened during the voices", Controller->IsDoorOpened());
+    TestEqual("No door event during the voices", Listener->DoorOpenedCount, 0);
+
+    AdvanceTimers(Game.World, 2.1f);
+    TestTrue("Door open", Rig.Actor->IsDoorOpen());
+    TestTrue("Door flag set", Story->HasStoryFlag(OpenedFlag));
+    TestTrue("Controller reports the door opened", Controller->IsDoorOpened());
+    TestEqual("Door event once", Listener->DoorOpenedCount, 1);
+    TestEqual("Solved event still once", Listener->SolvedCount, 1);
+
+    Controller->Destroy();
+    TestTrue("Flags outlive the controller", Story->HasStoryFlag(SolvedFlag) && Story->HasStoryFlag(OpenedFlag));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWWNSProgressionLoadTest, "WordsWeNeverSaid.Progression.DoorAlreadyOpen", WWNSSymbolDoorTests::Flags)
+bool FWWNSProgressionLoadTest::RunTest(const FString& Parameters)
+{
+    using namespace WWNSProgressionTests;
+    FScopedPressureSettings Settings(false);
+
+    // A puzzle solved and opened before any controller listened (e.g. a save
+    // from before the flags existed): the flags are recorded, no events.
+    {
+        FDoorTestGame Game;
+        UStoryProgressionSubsystem* Story = Game.GameInstance->GetSubsystem<UStoryProgressionSubsystem>();
+        FRig Rig(Game.World, MakeConfig());
+        Press(Rig.Memory);
+        Press(Rig.Accident);
+        Press(Rig.Coma);
+        AdvanceTimers(Game.World, 0.1f);
+        TestTrue("Door open without a controller", Rig.Actor->IsDoorOpen());
+
+        AWWNSProgressionController* Controller = SpawnController(Game.World, Rig.Actor);
+        UWWNSProgressionTestListener* Listener = NewObject<UWWNSProgressionTestListener>(Controller);
+        Listener->Listen(Controller);
+        TestFalse("Not synced in the same frame", Story->HasStoryFlag(OpenedFlag));
+        AdvanceTimers(Game.World, 0.1f);
+        TestTrue("Solved flag recorded from the puzzle", Story->HasStoryFlag(SolvedFlag));
+        TestTrue("Door flag recorded from the puzzle", Story->HasStoryFlag(OpenedFlag));
+        TestTrue("Controller reports the door opened", Controller->IsDoorOpened());
+        TestEqual("No solved event on load", Listener->SolvedCount, 0);
+        TestEqual("No door event on load", Listener->DoorOpenedCount, 0);
+    }
+
+    // Flags already set (restored from a save): reported at once.
+    {
+        FDoorTestGame Game;
+        UStoryProgressionSubsystem* Story = Game.GameInstance->GetSubsystem<UStoryProgressionSubsystem>();
+        Story->SetStoryFlag(OpenedFlag);
+        FRig Rig(Game.World, MakeConfig());
+        AWWNSProgressionController* Controller = SpawnController(Game.World, Rig.Actor);
+        TestTrue("Saved door flag counts before the sync", Controller->IsDoorOpened());
+    }
+
+    // No flag names: events only.
+    {
+        FDoorTestGame Game;
+        UStoryProgressionSubsystem* Story = Game.GameInstance->GetSubsystem<UStoryProgressionSubsystem>();
+        FRig Rig(Game.World, MakeConfig());
+        AWWNSProgressionController* Controller = SpawnController(Game.World, Rig.Actor, false);
+        Controller->PuzzleSolvedFlag = NAME_None;
+        Controller->DoorOpenedFlag = NAME_None;
+        Controller->DispatchBeginPlay();
+        UWWNSProgressionTestListener* Listener = NewObject<UWWNSProgressionTestListener>(Controller);
+        Listener->Listen(Controller);
+        Press(Rig.Memory);
+        Press(Rig.Accident);
+        Press(Rig.Coma);
+        AdvanceTimers(Game.World, 0.1f);
+        TestEqual("Events fire without flags", Listener->SolvedCount + Listener->DoorOpenedCount, 2);
+        TestEqual("No flags recorded", Story->GetStoryFlags().Num(), 0);
+        TestFalse("Without a flag the door never counts as opened", Controller->IsDoorOpened());
+    }
+
+    // No puzzle: a warning, nothing else.
+    {
+        AddExpectedError(TEXT("has no Symbol Puzzle"), EAutomationExpectedErrorFlags::Contains, 1);
+        FDoorTestGame Game;
+        AWWNSProgressionController* Controller = SpawnController(Game.World, nullptr);
+        AdvanceTimers(Game.World, 0.1f);
+        TestFalse("No puzzle: not opened", Controller->IsDoorOpened());
+    }
     return true;
 }
 

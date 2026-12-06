@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "WWNSProgressionController.h"
 #include "WWNSPuzzleSymbol.h"
 #include "WWNSSymbolSequencePuzzle.h"
 #include "WWNSSymbolDoorTestListener.generated.h"
@@ -56,5 +57,36 @@ private:
     void HandleSymbolState(AWWNSPuzzleSymbol* Symbol, EWWNSSymbolState NewState, EWWNSSymbolState OldState)
     {
         ++SymbolStateChanges;
+    }
+};
+
+UCLASS(Transient, NotBlueprintable, HideDropdown)
+class UWWNSProgressionTestListener : public UObject
+{
+    GENERATED_BODY()
+
+public:
+
+    void Listen(AWWNSProgressionController* Controller)
+    {
+        Controller->OnPuzzleSolved.AddDynamic(this, &UWWNSProgressionTestListener::HandleSolved);
+        Controller->OnDoorOpened.AddDynamic(this, &UWWNSProgressionTestListener::HandleDoorOpened);
+    }
+
+    int32 SolvedCount = 0;
+    int32 DoorOpenedCount = 0;
+
+private:
+
+    UFUNCTION()
+    void HandleSolved(AWWNSProgressionController* Controller)
+    {
+        ++SolvedCount;
+    }
+
+    UFUNCTION()
+    void HandleDoorOpened(AWWNSProgressionController* Controller)
+    {
+        ++DoorOpenedCount;
     }
 };
