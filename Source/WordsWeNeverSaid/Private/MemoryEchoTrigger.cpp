@@ -388,6 +388,10 @@ void AMemoryEchoTrigger::DismissEcho()
     TearDownPresentation();
     StopEchoPresentation();
     EndEchoVisuals();
+    if (bHasPlayed && !bScenePlaying)
+    {
+        OnEchoFinished.Broadcast(this);
+    }
 }
 
 void AMemoryEchoTrigger::StartReaction()
@@ -591,6 +595,7 @@ void AMemoryEchoTrigger::FinishScene()
 
     // Back in the hospital: open the view on the player again.
     EndEchoVisuals();
+    OnEchoFinished.Broadcast(this);
 }
 
 void AMemoryEchoTrigger::StopEchoPresentation()

@@ -15,6 +15,9 @@ class AStaticMeshActor;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
+class AMemoryEchoTrigger;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMemoryEchoFinished, AMemoryEchoTrigger*, Trigger);
 
 /**
  * Place this on an object that should play a Memory Echo when the player
@@ -184,6 +187,18 @@ public:
      */
     UFUNCTION(BlueprintCallable, Category = "Memory Echo")
     bool PlayMemory();
+
+    /** Fires once the memory is over and the view has started opening on the player again. */
+    UPROPERTY(BlueprintAssignable, Category = "Memory Echo")
+    FOnMemoryEchoFinished OnEchoFinished;
+
+    /** True once this trigger's memory has played. */
+    UFUNCTION(BlueprintPure, Category = "Memory Echo")
+    bool HasPlayed() const { return bHasPlayed; }
+
+    /** True while the lead-in, the memory or its scene is on screen. */
+    UFUNCTION(BlueprintPure, Category = "Memory Echo")
+    bool IsEchoBusy() const { return bPlayPending || bEchoPlaying || bScenePlaying; }
 
 protected:
 
