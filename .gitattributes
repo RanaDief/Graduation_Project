@@ -31,3 +31,7 @@
 *.h   text eol=lf
 *.ini text eol=lf
 *.webm filter=lfs diff=lfs merge=lfs -text
+
+# Windows batch files must keep CRLF line endings
+*.bat text eol=crlf
+*.sh text eol=lf

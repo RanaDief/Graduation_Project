@@ -105,3 +105,10 @@ Saved/
 # Python bytecode from editor scripts in Tools/
 __pycache__/
 *.pyc
+# Local tool config and archives (machine-specific)
+.mcp.json
+.codex/
+Docs.zip
+
+# Packaged builds and their logs (Scripts/BuildGame.sh, BuildGame.bat)
+Packaged/

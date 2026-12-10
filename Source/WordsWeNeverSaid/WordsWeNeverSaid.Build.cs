@@ -8,9 +8,9 @@ public class WordsWeNeverSaid : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "DeveloperSettings" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "LevelSequence", "MovieScene", "MediaAssets", "AudioMixer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "GameplayTags", "RenderCore", "RHI", "EngineSettings", "Niagara", "LevelSequence", "MovieScene", "MediaAssets", "AudioMixer" });
 
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

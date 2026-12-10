@@ -3,7 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "InputCoreTypes.h"
+#include "WWNSInteractable.h"
 #include "MemoryEchoTrigger.generated.h"
 
 class USphereComponent;
@@ -27,13 +27,13 @@ class USoundBase;
  * stays with BP_MemoryEchoPresentationComponent, which already listens for
  * OnMemoryActivated, so this adds no second copy of that logic.
  *
- * The proximity-and-keypress interaction here is deliberately temporary: it
- * exists so echoes can be demonstrated before the player character and the
- * interaction component land. Once those exist, call PlayMemory from the real
- * interaction path and drop the input handling.
+ * The player uses it through the shared interaction pipeline: it implements
+ * IWWNSInteractable, and its sphere blocks the Interactable trace channel, so
+ * UWWNSInteractionComponent focuses it like any other object (range and
+ * line of sight included). It is no longer focusable once its memory played.
  */
 UCLASS()
-class WORDSWENEVERSAID_API AMemoryEchoTrigger : public AActor
+class WORDSWENEVERSAID_API AMemoryEchoTrigger : public AActor, public IWWNSInteractable
 {
     GENERATED_BODY()
 
@@ -45,14 +45,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo")
     TObjectPtr<UMemoryEchoDataAsset> Memory;
 
-    /** How close the player must be before the trigger listens for the key. */
+    /**
+     * Radius of the area the player aims at to use the trigger, in cm. Keep it
+     * about the size of the object it sits on; how close the player must be is
+     * the interaction component's range.
+     */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo",
-        meta = (ClampMin = "25.0", UIMin = "25.0"))
-    float InteractionRadius = 200.0f;
+        meta = (ClampMin = "5.0", UIMin = "5.0"))
+    float AimRadius = 30.0f;
 
-    /** Temporary interaction key, replaced once Enhanced Input mappings exist. */
+    /** Verb shown next to the reticle. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Memory Echo")
-    FKey InteractKey = EKeys::E;
+    FText PromptText = NSLOCTEXT("WWNSInteraction", "EchoPrompt", "Remember");
 
     /**
      * Optional. Set this to BP_MemoryEchoPresentationComponent and the trigger
@@ -152,14 +156,23 @@ public:
     float PresentationDelaySeconds = 4.5f;
 
     /**
-     * What the interact key does: starts the echo visuals, then plays the
-     * memory after PresentationDelaySeconds. Call this from the real
-     * interaction system; use PlayMemory to skip the lead-in.
+     * What interacting does: starts the echo visuals, then plays the memory
+     * after PresentationDelaySeconds. Use PlayMemory to skip the lead-in.
+     * (Named Interact before the interaction interface existed; a core
+     * redirect keeps old Blueprint calls working.)
      */
     UFUNCTION(BlueprintCallable, Category = "Memory Echo")
-    void Interact();
+    void BeginEcho();
 
-    /** Close the echo: removes the presentation this trigger created and ends the look. */
+    // IWWNSInteractable
+    virtual bool CanInteract_Implementation(AActor* InteractingActor) const override;
+    virtual void Interact_Implementation(AActor* InteractingActor) override;
+    virtual FText GetInteractionPrompt_Implementation() const override;
+
+    /**
+     * Close the echo: removes the presentation this trigger created, stops the
+     * memory's audio, VFX and subtitle, and ends the look.
+     */
     UFUNCTION(BlueprintCallable, Category = "Memory Echo")
     void DismissEcho();
 
@@ -179,18 +192,8 @@ protected:
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    UFUNCTION()
-    void HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
-        UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep,
-        const FHitResult& SweepResult);
-
-    UFUNCTION()
-    void HandleEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
-        UPrimitiveComponent* OtherComp, int32 OtherBodyIndex);
 
 private:
-
-    void OnInteractPressed();
 
     /** Starts closing the view; it is fully shut after InCloseSeconds. */
     void BeginEchoVisuals(float InCloseSeconds);
@@ -199,6 +202,8 @@ private:
     void FinishPendingPlay();
     void EnsurePresentation();
     void TearDownPresentation();
+    /** Fades out the memory's audio and removes its VFX and subtitle. */
+    void StopEchoPresentation();
     void UpdateTickEnabled();
 
     /** Plays MemoryScene and opens the view on it. */
@@ -212,9 +217,6 @@ private:
     void StartReaction();
     void StepReaction();
     void Shatter(const FVector& Where);
-
-    /** Arms the trigger for a player who was already inside the sphere at BeginPlay. */
-    void ArmForPawnsAlreadyInRange();
 
     /** Bound to the presentation component's OnMemoryPresentationClosed, when it has one. */
     UFUNCTION()
@@ -259,11 +261,8 @@ private:
     float IrisClosed = 0.0f;     // 0 = view fully open, 1 = fully closed
     float EchoElapsed = 0.0f;
 
-    /** Range in which the player may interact. */
+    /** What the interaction trace hits. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Memory Echo",
         meta = (AllowPrivateAccess = "true"))
     TObjectPtr<USphereComponent> InteractionSphere;
-
-    /** Whether input is currently routed here. */
-    bool bPlayerInRange = false;
 };
