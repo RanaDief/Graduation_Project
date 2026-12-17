@@ -7,28 +7,37 @@ Run inside the Unreal editor (Python plugin), with L_Development open:
 Safe to run again: it deletes and rebuilds everything under the LightingPresets
 outliner folder and leaves the room's own lights (folder Hospital_Lighting) alone.
 
-Presets (the order is the cycling order in game):
+Conditions (VFX paper, Table II: 3 presets x 4 modes; the order is the cycling order in game):
 
-  Original     the room as lit by the team (folder Hospital_Lighting)
-  Daylight     high-key warm daylight: golden sun through the blinds, cool sky fill,
-               the rainy night skyline hidden behind a day sky
-  Nocturnal    low-key amber / violet: amber lamp pools, blue window, violet shadows
-  L-W ... H-C  the study's 3 x 3 matrix (VFX paper, Table II): the SAME lights at the
-               SAME positions as Original, only intensity and colour change
+             Base   High   Medium  Low
+  Original   O-B    O-H    O-M     O-L
+  Nocturnal  N-B    N-H    N-M     N-L
+  Daylight   D-B    D-H    D-M     D-L
 
-Matrix parameters (engine values, not lux or kelvin measurements; lock them
-before the pilot and record any change here):
+  Original   the room as lit by the team (folder Hospital_Lighting); O-B is that rig itself
+  Nocturnal  low-key amber / violet: amber lamp pools, blue window, violet shadows
+  Daylight   high-key warm daylight: golden sun through the blinds, cool sky fill,
+             the rainy night skyline hidden behind a day sky
+  Base       the preset's authored settings
+  H / M / L  the same preset (same lights, positions, colours) with every light's
+             intensity scaled by MODES below, relative to that preset's base
 
-  intensity  Low = 0.45 x, Medium = 1.0 x, High = 1.9 x  the Original intensity
-  colour     Warm = 2700 K, Neutral = 4000 K, Cool = 6500 K light temperature,
-             light colour white; the sky light gets the matching tint below
+Mode parameters (engine values, not lux measurements; the paper asks for the exact
+values to be documented for replication, so record any change here):
 
-Exposure and post-process are shared by every preset (the room's
+  High = 1.75 x, Medium = 0.7 x, Low = 0.35 x  the preset's base intensity
+  (the window backdrops are scenery and keep their base brightness)
+
+Default: the map is saved showing O-M. The paper's playtest (n = 15) chose N-B, O-M
+and D-B as most immersive and recommends keeping Nocturnal and Daylight at base and
+medium intensity as the default for Original.
+
+Exposure and post-process are shared by every condition (the room's
 PostProcessVolume, manual exposure), so they stay fixed across conditions.
 
 Switching:
   editor   select LightingPresetController, set Active Preset (or "Show Next Preset In Editor")
-  game     ] next, [ previous, or console:  wwns.LightingPreset M-N   (no argument lists them)
+  game     ] next, [ previous, or console:  wwns.LightingPreset O-M   (no argument lists them)
 """
 import unreal as u
 
@@ -38,12 +47,12 @@ ROOT = 'LightingPresets'
 CONTROLLER = 'LightingPresetController'
 EXTRA_BASE = ['Hospital_RugWarmBounce']          # part of the room's rig but outside its folder
 
-LEVELS = [('L', 'Low', 0.45), ('M', 'Medium', 1.0), ('H', 'High', 1.9)]
-COLOURS = [
-    ('W', 'Warm', 2700.0, (1.00, 0.80, 0.62)),
-    ('N', 'Neutral', 4000.0, (1.00, 0.95, 0.90)),
-    ('C', 'Cool', 6500.0, (0.80, 0.88, 1.00)),
-]
+# (code, display name, intensity scale relative to the preset's base); Base = 1.0 x
+MODES = [('B', 'Base', 1.0), ('H', 'High', 1.75), ('M', 'Medium', 0.7), ('L', 'Low', 0.35)]
+# (code letter, preset name, display tag)
+PRESETS = [('O', 'Original', 'team lighting'), ('N', 'Nocturnal', 'amber / violet'), ('D', 'Daylight', 'high-key warm')]
+DEFAULT_CONDITION = 'O-M'
+SUN_INTENSITY = 70.0
 
 # Nocturnal: label of the base light -> (intensity x, temperature or None, colour or None)
 NOCTURNAL = {
@@ -140,40 +149,22 @@ def set_light(c, base_c, scale, temperature=None, colour=None):
         c.set_editor_property('light_color', rgb(colour))
 
 
-def build_matrix(rig):
-    presets = []
-    for lc, lname, scale in LEVELS:
-        for cc, cname, kelvin, tint in COLOURS:
-            code = '%s-%s' % (lc, cc)
-            folder = '%s/Study/%s' % (ROOT, code)
-            for src in rig:
-                dup, c = copy_light(src, folder, code)
-                base_c = light_comp(src)
-                if isinstance(c, u.LightComponent):
-                    set_light(c, base_c, scale, temperature=kelvin)
-                else:
-                    set_light(c, base_c, scale, colour=tint)
-            presets.append((code, '%s - %s' % (lname, cname), folder))
-    return presets
-
-
-def build_state(rig, name, table):
-    folder = '%s/%s' % (ROOT, name)
+def build_condition(rig, folder, prefix, table, mode_scale):
+    """Copies of the room's lights: the preset's per-light settings, times the mode's scale."""
     for src in rig:
         scale, kelvin, colour = table.get(src.get_actor_label(), (1.0, None, None))
-        dup, c = copy_light(src, folder, name)
-        set_light(c, light_comp(src), scale, temperature=kelvin, colour=colour)
-    return folder
+        dup, c = copy_light(src, folder, prefix)
+        set_light(c, light_comp(src), scale * mode_scale, temperature=kelvin, colour=colour)
 
 
-def daylight_extras(folder):
+def daylight_extras(folder, prefix, mode_scale):
     # golden-hour sun low through the window wall (+X), travelling into the room
     sun = actors.spawn_actor_from_class(u.DirectionalLight, u.Vector(700, 126, 400), u.Rotator(0, -22, 196))
-    sun.set_actor_label('Daylight_Sun')
+    sun.set_actor_label(prefix + '_Daylight_Sun')
     sun.set_folder_path(folder)
     c = light_comp(sun)
     c.set_editor_property('mobility', u.ComponentMobility.MOVABLE)
-    c.set_editor_property('intensity', 70.0)
+    c.set_editor_property('intensity', SUN_INTENSITY * mode_scale)
     c.set_editor_property('use_temperature', True)
     c.set_editor_property('temperature', 3100.0)
     c.set_editor_property('cast_shadows', True)
@@ -181,7 +172,7 @@ def daylight_extras(folder):
 
     # a day sky behind the window, in place of the night skyline
     sky = actors.spawn_actor_from_class(u.StaticMeshActor, u.Vector(700, 126, 190), u.Rotator(0, 0, -90))
-    sky.set_actor_label('Daylight_SkyBackdrop')
+    sky.set_actor_label(prefix + '_Daylight_SkyBackdrop')
     sky.set_folder_path(folder)
     m = sky.static_mesh_component
     m.set_editor_property('mobility', u.ComponentMobility.MOVABLE)
@@ -218,12 +209,20 @@ def main():
     rig = base_rig()
     log('Base rig: ' + ', '.join(a.get_actor_label() for a in rig))
 
-    presets = [('Original', 'Original (team lighting)', BASE_FOLDER)]
-    day = build_state(rig, 'Daylight', DAYLIGHT)
-    daylight_extras(day)
-    presets.append(('Daylight', 'Daylight - high-key warm', day))
-    presets.append(('Nocturnal', 'Nocturnal - amber / violet', build_state(rig, 'Nocturnal', NOCTURNAL)))
-    presets += build_matrix(rig)
+    tables = {'Original': {}, 'Nocturnal': NOCTURNAL, 'Daylight': DAYLIGHT}
+    presets = []
+    for pc, pname, tag in PRESETS:
+        for mc, mname, mode_scale in MODES:
+            code = '%s-%s' % (pc, mc)
+            display = '%s - %s %s (%s)' % (code, pname, mname.lower(), tag)
+            if code == 'O-B':
+                presets.append((code, display, BASE_FOLDER))      # the team's rig, untouched
+                continue
+            folder = '%s/%s/%s' % (ROOT, pname, code)
+            build_condition(rig, folder, code, tables[pname], mode_scale)
+            if pc == 'D':
+                daylight_extras(folder, code, mode_scale)
+            presets.append((code, display, folder))
 
     ctrl = find(CONTROLLER)
     if ctrl is None:
@@ -238,7 +237,7 @@ def main():
         p.set_editor_property('name', name)
         p.set_editor_property('display_name', display)
         p.set_editor_property('editor_folder', folder)
-        if name == 'Daylight':
+        if name.startswith('D-'):
             p.set_editor_property('hide_actors', [a for a in hide if a])
         entries.append(p)
     # same as the controller's "Gather Actors From Folders" button
@@ -249,11 +248,12 @@ def main():
                    (str(a.get_folder_path()) == folder or str(a.get_folder_path()).startswith(folder + '/'))]
         p.set_editor_property('actors', sorted(members, key=lambda a: a.get_actor_label()))
     ctrl.set_editor_property('presets', entries)
-    ctrl.set_editor_property('active_preset', 0)
-    ctrl.apply_preset(0)
+    default = [str(p.get_editor_property('name')) for p in entries].index(DEFAULT_CONDITION)
+    ctrl.set_editor_property('active_preset', default)
+    ctrl.apply_preset(default)
 
     u.get_editor_subsystem(u.LevelEditorSubsystem).save_current_level()
-    log('%d presets built; showing Original.' % len(entries))
+    log('%d conditions built; showing %s.' % (len(entries), DEFAULT_CONDITION))
 
 
 main()
